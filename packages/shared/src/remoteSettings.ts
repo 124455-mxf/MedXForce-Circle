@@ -224,6 +224,8 @@ export type RemoteSettingsPayload = {
   showUserInSidebar?: boolean;
   showQuickSettings?: boolean;
   showSettingsInSidebar?: boolean;
+  /** Hold the MedXForce logo ~7s to open Settings. Missing means on. */
+  logoLongPressOpensSettings?: boolean;
   featuresVisibility?: RemoteFeaturesVisibility;
   journeyDiary?: { allowViewSharedEntries?: boolean };
   dailyCheckIn?: RemoteDailyCheckInSettings;
@@ -343,6 +345,12 @@ export const REMOTE_FEATURE_TOGGLES: RemoteFeatureToggleDef[] = [
   { path: 'featuresVisibility.analytics', label: 'Analytics', description: 'Statistics and analytics tab.' },
   { path: 'showQuickSettings', label: 'Quick Settings', description: 'Quick Settings gear in the sidebar.' },
   { path: 'showSettingsInSidebar', label: 'Settings', description: 'Settings tab in the sidebar.' },
+  {
+    path: 'logoLongPressOpensSettings',
+    label: 'Logo opens Settings',
+    description:
+      'Hold the MedXForce logo for 7 seconds to open Settings. This stays available when the Settings tab is hidden.',
+  },
 ];
 
 export const REMOTE_ASSESSMENT_VISIBILITY_TOGGLES: RemoteFeatureToggleDef[] = [
@@ -895,6 +903,7 @@ export function parsePatientRemoteSettings(
     showUserInSidebar: asBool(data.showUserInSidebar),
     showQuickSettings: asBool(data.showQuickSettings),
     showSettingsInSidebar: asBool(data.showSettingsInSidebar),
+    logoLongPressOpensSettings: asBool(data.logoLongPressOpensSettings),
     featuresVisibility: fv
       ? {
           dashboard: asBool(fv.dashboard),
@@ -993,6 +1002,7 @@ export function extractRemoteSettingsFromPreferences(
     showUserInSidebar: !!preferences.showUserInSidebar,
     showQuickSettings: preferences.showQuickSettings !== false,
     showSettingsInSidebar: preferences.showSettingsInSidebar !== false,
+    logoLongPressOpensSettings: preferences.logoLongPressOpensSettings !== false,
     featuresVisibility: buildRemoteFeaturesVisibilityFromPreferences(fv),
     journeyDiary: {
       allowViewSharedEntries: !!journeyDiary?.allowViewSharedEntries,
@@ -1066,6 +1076,7 @@ export function getRemoteSettingValue(
   if (path === 'showUserInSidebar') return doc.showUserInSidebar;
   if (path === 'showQuickSettings') return doc.showQuickSettings;
   if (path === 'showSettingsInSidebar') return doc.showSettingsInSidebar;
+  if (path === 'logoLongPressOpensSettings') return doc.logoLongPressOpensSettings !== false;
   if (path === 'showAlertButton') return doc.showAlertButton;
   if (path === 'showAttentionButton') return doc.showAttentionButton;
   if (path === 'detectEngagementNeed') return doc.detectEngagementNeed;
@@ -1107,6 +1118,7 @@ export function setRemoteSettingValue(
   if (path === 'showUserInSidebar') next.showUserInSidebar = value;
   else if (path === 'showQuickSettings') next.showQuickSettings = value;
   else if (path === 'showSettingsInSidebar') next.showSettingsInSidebar = value;
+  else if (path === 'logoLongPressOpensSettings') next.logoLongPressOpensSettings = value;
   else if (path === 'showAlertButton') next.showAlertButton = value;
   else if (path === 'showAttentionButton') next.showAttentionButton = value;
   else if (path === 'detectEngagementNeed') next.detectEngagementNeed = value;
@@ -1261,6 +1273,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       showUserInSidebar: false,
       showQuickSettings: false,
       showSettingsInSidebar: false,
+      logoLongPressOpensSettings: true,
       hideRightSidebar: true,
       betterVisibleCursor: true,
       showAiSuggestions: false,
@@ -1284,6 +1297,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       showUserInSidebar: true,
       showQuickSettings: true,
       showSettingsInSidebar: true,
+      logoLongPressOpensSettings: true,
       hideRightSidebar: true,
       betterVisibleCursor: true,
       showAiSuggestions: true,
@@ -1309,6 +1323,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
     showUserInSidebar: false,
     showQuickSettings: false,
     showSettingsInSidebar: false,
+    logoLongPressOpensSettings: true,
     hideRightSidebar: true,
     betterVisibleCursor: true,
     showAiSuggestions: true,
@@ -1536,6 +1551,9 @@ export function setRemoteAppMode(
     quickAreasOrder: preset.quickAreasOrder ?? doc.quickAreasOrder,
     // Sticky: once enabled (or disabled) by proxy/patient, mode changes must not reset it.
     shareLocationWithCircle: doc.shareLocationWithCircle,
+    // Off stays off in ICU and Hospital. Daily Life turns the logo hold back on.
+    logoLongPressOpensSettings:
+      appMode === 'user' ? true : doc.logoLongPressOpensSettings !== false,
   };
   if (appMode === 'intensive_care') {
     next.dashboardLayout = { ...doc.dashboardLayout, preset: 'minimal' };
