@@ -514,17 +514,15 @@ export function CircleSettingsMyContactPanel({
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold text-blue-800 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
                 {t('admin.contact.fieldName')}
               </label>
               <input
                 type="text"
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  markDirty();
-                }}
-                className={editableFieldClass}
+                readOnly
+                tabIndex={-1}
+                className="w-full px-4 py-3 bg-slate-100/80 border border-slate-200 rounded-xl text-base font-medium text-slate-500"
                 autoComplete="name"
               />
               <p className="text-[11px] text-slate-500 leading-relaxed">

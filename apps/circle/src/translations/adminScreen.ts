@@ -393,7 +393,7 @@ const myContactPanelEnglish = {
   fieldTimeZone: 'Time zone',
   fieldTimeZoneHint:
     'Your home time zone. Used when you create internal meetings (the patient is not invited).',
-  displayNameHint: 'Filled from first and last name when those are set. Edit here for a preferred display name.',
+  displayNameHint: 'Filled from first and last name.',
   managedByPatient: 'Managed by patient or proxy',
   readOnly: 'Read-only',
   lockedSecurity: 'Email and mobile stay locked here so Circle sign-in stays secure.',
@@ -818,8 +818,7 @@ const myContactPanelGerman = {
   fieldTimeZone: 'Zeitzone',
   fieldTimeZoneHint:
     'Ihre Heimatzeitzone. Wird verwendet, wenn Sie interne Meetings anlegen (der Patient ist nicht eingeladen).',
-  displayNameHint:
-    'Wird aus Vor- und Nachname gefüllt, wenn diese gesetzt sind. Hier können Sie einen bevorzugten Anzeigenamen bearbeiten.',
+  displayNameHint: 'Wird aus Vor- und Nachname gefüllt.',
   managedByPatient: 'Vom Patienten oder Vertreter verwaltet',
   readOnly: 'Nur lesen',
   lockedSecurity:
@@ -1246,8 +1245,7 @@ const myContactPanelSpanish = {
   fieldTimeZone: 'Zona horaria',
   fieldTimeZoneHint:
     'Su zona horaria de casa. Se usa al crear reuniones internas (el paciente no está invitado).',
-  displayNameHint:
-    'Se rellena con nombre y apellido cuando están definidos. Edite aquí un nombre para mostrar preferido.',
+  displayNameHint: 'Se rellena con el nombre y el apellido.',
   managedByPatient: 'Gestionado por el paciente o representante',
   readOnly: 'Solo lectura',
   lockedSecurity:
@@ -1674,8 +1672,7 @@ const myContactPanelPolish = {
   fieldTimeZone: 'Strefa czasowa',
   fieldTimeZoneHint:
     'Twoja domowa strefa czasowa. Używana przy tworzeniu spotkań wewnętrznych (pacjent nie jest zapraszany).',
-  displayNameHint:
-    'Uzupełniane z imienia i nazwiska, gdy są ustawione. Tutaj możesz ustawić preferowaną nazwę wyświetlaną.',
+  displayNameHint: 'Uzupełniane z imienia i nazwiska.',
   managedByPatient: 'Zarządzane przez pacjenta lub pełnomocnika',
   readOnly: 'Tylko do odczytu',
   lockedSecurity:
