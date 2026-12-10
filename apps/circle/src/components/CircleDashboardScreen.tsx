@@ -17,12 +17,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Mic,
+  QrCode,
   UserRound,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { User } from 'firebase/auth';
+import { endDoctorVisitOnTablet, startDoctorVisitOnTablet } from '../services/doctorVisitApi';
 
 import type { Firestore } from 'firebase/firestore';
 
@@ -43,6 +45,7 @@ import {
   isHospitalFeatureEnabledInRemoteSettings,
   isPatientActivityCompactVisible,
   isPatientInsightsPreviewRemindersEnabled,
+  getRemoteSettingValue,
   isRemoteSettingsCustomized,
   normalizeMemberRole,
   shouldHideDeclinedAppointmentForContact,
@@ -616,12 +619,12 @@ function LiveRemotePromptChip({
   if (disabled) {
     return (
       <div
-        className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed select-none"
+        className="flex w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed select-none"
         aria-disabled="true"
         title={disabledHint}
       >
         <Icon size={14} className="shrink-0 opacity-70" aria-hidden />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 truncate">{label}</span>
       </div>
     );
   }
@@ -631,12 +634,12 @@ function LiveRemotePromptChip({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-full border bg-white px-3 py-2 text-xs font-semibold transition-colors',
+        'flex w-full min-w-0 items-center justify-center gap-1.5 rounded-full border bg-white px-3 py-2 text-xs font-semibold transition-colors',
         toneClass,
       )}
     >
       <Icon size={14} className="shrink-0" aria-hidden />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
 }
@@ -653,6 +656,8 @@ function LivePatientWidget({
   onPromptCheckIn,
   onPromptDoctorVisit,
   onPromptQuickAnswers,
+  onShowDoctorCode,
+  doctorCodeNotice,
   onDropIn,
   onResumeDropIn,
   dropInActive = false,
@@ -671,6 +676,8 @@ function LivePatientWidget({
   onPromptCheckIn: () => void;
   onPromptDoctorVisit: () => void;
   onPromptQuickAnswers: () => void;
+  onShowDoctorCode?: () => void;
+  doctorCodeNotice?: string | null;
   onDropIn?: () => void;
   onResumeDropIn?: () => void;
   dropInActive?: boolean;
@@ -812,7 +819,7 @@ function LivePatientWidget({
               />
             </button>
             {promptsExpanded ? (
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 min-w-0">
                 <LiveRemotePromptChip
                   label={t('dashboard.checkIn')}
                   icon={Calendar}
@@ -843,6 +850,18 @@ function LivePatientWidget({
                   icon={Mic}
                   onClick={onPromptDoctorVisit}
                 />
+                {onShowDoctorCode ? (
+                  <div className="col-span-2">
+                    <LiveRemotePromptChip
+                      label={t('dashboard.doctorCode')}
+                      icon={QrCode}
+                      onClick={onShowDoctorCode}
+                    />
+                    {doctorCodeNotice ? (
+                      <p className="mt-1 px-1 text-[11px] text-slate-500 leading-snug">{doctorCodeNotice}</p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1060,6 +1079,20 @@ export function CircleDashboardScreen({
   patients = [],
 }: CircleDashboardScreenProps) {
   const t = useCircleT();
+  useEffect(() => {
+    const patientId = patient.patientId;
+    if (!patientId) return;
+    const mark = window as Window & { __mxfCircleEndedDoctorVisit?: string };
+    if (mark.__mxfCircleEndedDoctorVisit !== patientId) {
+      mark.__mxfCircleEndedDoctorVisit = patientId;
+      void endDoctorVisitOnTablet(patientId);
+    }
+    const onLeave = () => {
+      void endDoctorVisitOnTablet(patientId);
+    };
+    window.addEventListener('pagehide', onLeave);
+    return () => window.removeEventListener('pagehide', onLeave);
+  }, [patient.patientId]);
   const { language } = useCircleI18nContext();
   const identityMismatch = useCircleMemberIdentityMismatch(db, user, patients, {
     deferUntilIdle: true,
@@ -1184,6 +1217,27 @@ export function CircleDashboardScreen({
   const [confirmCommandType, setConfirmCommandType] =
     useState<PatientRemoteCommandType | null>(null);
   const [sentCommandThisOpen, setSentCommandThisOpen] = useState(false);
+  const [doctorCodeNotice, setDoctorCodeNotice] = useState<string | null>(null);
+  const doctorCodeNoticeTimerRef = useRef<number | null>(null);
+
+  const clearDoctorCodeNoticeAt = (expiresAt: number) => {
+    if (doctorCodeNoticeTimerRef.current != null) {
+      window.clearTimeout(doctorCodeNoticeTimerRef.current);
+    }
+    const delay = Math.max(0, expiresAt - Date.now());
+    doctorCodeNoticeTimerRef.current = window.setTimeout(() => {
+      doctorCodeNoticeTimerRef.current = null;
+      setDoctorCodeNotice(null);
+    }, delay);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (doctorCodeNoticeTimerRef.current != null) {
+        window.clearTimeout(doctorCodeNoticeTimerRef.current);
+      }
+    };
+  }, []);
   const [, setLiveTick] = useState(0);
 
   useEffect(() => {
@@ -2002,6 +2056,21 @@ export function CircleDashboardScreen({
     isWidgetVisible(widget.key),
   );
 
+  const handleShowDoctorCode = async () => {
+    setDoctorCodeNotice(null);
+    try {
+      const started = await startDoctorVisitOnTablet({
+        patientId: patient.patientId,
+        startedByName: user.displayName || user.email || 'Care circle',
+      });
+      setDoctorCodeNotice(t('dashboard.doctorCodeSent'));
+      clearDoctorCodeNoticeAt(started.claimExpiresAt);
+    } catch {
+      setDoctorCodeNotice(t('dashboard.doctorCodeFailed'));
+      clearDoctorCodeNoticeAt(Date.now() + 15_000);
+    }
+  };
+
   const handleConfirmRemoteCommand = async () => {
     if (!confirmCommandType || !canSendPatientRemoteCommands(patient.role)) return;
     try {
@@ -2121,6 +2190,14 @@ export function CircleDashboardScreen({
                   setSentCommandThisOpen(false);
                   setConfirmCommandType('open_quick_answers');
                 }}
+                onShowDoctorCode={
+                  showRemotePrompts &&
+                  !!remoteSettings &&
+                  getRemoteSettingValue(remoteSettings, 'doctorVisitEnabled') === true
+                    ? () => void handleShowDoctorCode()
+                    : undefined
+                }
+                doctorCodeNotice={doctorCodeNotice}
                 onDropIn={onRequestDropIn}
                 dropInFeatureEnabled={dropInFeatureEnabled}
                 onResumeDropIn={onResumeDropIn}

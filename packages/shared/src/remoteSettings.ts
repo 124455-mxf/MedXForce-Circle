@@ -226,6 +226,8 @@ export type RemoteSettingsPayload = {
   showSettingsInSidebar?: boolean;
   /** Hold the MedXForce logo ~7s to open Settings. Missing means on. */
   logoLongPressOpensSettings?: boolean;
+  /** Bedside doctor QR. Missing follows the application mode. */
+  doctorVisitEnabled?: boolean;
   featuresVisibility?: RemoteFeaturesVisibility;
   journeyDiary?: { allowViewSharedEntries?: boolean };
   dailyCheckIn?: RemoteDailyCheckInSettings;
@@ -350,6 +352,12 @@ export const REMOTE_FEATURE_TOGGLES: RemoteFeatureToggleDef[] = [
     label: 'Logo opens Settings',
     description:
       'Hold the MedXForce logo for 7 seconds to open Settings. This stays available when the Settings tab is hidden.',
+  },
+  {
+    path: 'doctorVisitEnabled',
+    label: 'Doctor is here',
+    description:
+      'Let a doctor scan a short code on the tablet to open Quick Answers and Check-in. On in ICU and Hospital, off in Daily Life.',
   },
 ];
 
@@ -904,6 +912,7 @@ export function parsePatientRemoteSettings(
     showQuickSettings: asBool(data.showQuickSettings),
     showSettingsInSidebar: asBool(data.showSettingsInSidebar),
     logoLongPressOpensSettings: asBool(data.logoLongPressOpensSettings),
+    doctorVisitEnabled: asBool(data.doctorVisitEnabled),
     featuresVisibility: fv
       ? {
           dashboard: asBool(fv.dashboard),
@@ -1003,6 +1012,10 @@ export function extractRemoteSettingsFromPreferences(
     showQuickSettings: preferences.showQuickSettings !== false,
     showSettingsInSidebar: preferences.showSettingsInSidebar !== false,
     logoLongPressOpensSettings: preferences.logoLongPressOpensSettings !== false,
+    doctorVisitEnabled:
+      typeof preferences.doctorVisitEnabled === 'boolean'
+        ? preferences.doctorVisitEnabled
+        : preferences.appMode === 'intensive_care' || preferences.appMode === 'hospital',
     featuresVisibility: buildRemoteFeaturesVisibilityFromPreferences(fv),
     journeyDiary: {
       allowViewSharedEntries: !!journeyDiary?.allowViewSharedEntries,
@@ -1077,6 +1090,10 @@ export function getRemoteSettingValue(
   if (path === 'showQuickSettings') return doc.showQuickSettings;
   if (path === 'showSettingsInSidebar') return doc.showSettingsInSidebar;
   if (path === 'logoLongPressOpensSettings') return doc.logoLongPressOpensSettings !== false;
+  if (path === 'doctorVisitEnabled') {
+    if (typeof doc.doctorVisitEnabled === 'boolean') return doc.doctorVisitEnabled;
+    return doc.appMode === 'intensive_care' || doc.appMode === 'hospital';
+  }
   if (path === 'showAlertButton') return doc.showAlertButton;
   if (path === 'showAttentionButton') return doc.showAttentionButton;
   if (path === 'detectEngagementNeed') return doc.detectEngagementNeed;
@@ -1119,6 +1136,7 @@ export function setRemoteSettingValue(
   else if (path === 'showQuickSettings') next.showQuickSettings = value;
   else if (path === 'showSettingsInSidebar') next.showSettingsInSidebar = value;
   else if (path === 'logoLongPressOpensSettings') next.logoLongPressOpensSettings = value;
+  else if (path === 'doctorVisitEnabled') next.doctorVisitEnabled = value;
   else if (path === 'showAlertButton') next.showAlertButton = value;
   else if (path === 'showAttentionButton') next.showAttentionButton = value;
   else if (path === 'detectEngagementNeed') next.detectEngagementNeed = value;
@@ -1274,6 +1292,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       showQuickSettings: false,
       showSettingsInSidebar: false,
       logoLongPressOpensSettings: true,
+      doctorVisitEnabled: true,
       hideRightSidebar: true,
       betterVisibleCursor: true,
       showAiSuggestions: false,
@@ -1298,6 +1317,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       showQuickSettings: true,
       showSettingsInSidebar: true,
       logoLongPressOpensSettings: true,
+      doctorVisitEnabled: false,
       hideRightSidebar: true,
       betterVisibleCursor: true,
       showAiSuggestions: true,
@@ -1324,6 +1344,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
     showQuickSettings: false,
     showSettingsInSidebar: false,
     logoLongPressOpensSettings: true,
+    doctorVisitEnabled: true,
     hideRightSidebar: true,
     betterVisibleCursor: true,
     showAiSuggestions: true,

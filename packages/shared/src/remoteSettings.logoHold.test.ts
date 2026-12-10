@@ -43,4 +43,19 @@ const afterDailyLife = setRemoteAppMode(afterHospital, 'user');
 assert.equal(afterDailyLife.appMode, 'user');
 assert.equal(afterDailyLife.logoLongPressOpensSettings, true);
 
+assert.equal(getRemoteSettingValue(base, 'doctorVisitEnabled'), true);
+assert.equal(hospitalDefaults.doctorVisitEnabled, true);
+assert.equal(getRemoteSettingValue({ ...base, appMode: 'user' }, 'doctorVisitEnabled'), false);
+
+const doctorOff = setRemoteSettingValue(hospitalDefaults, 'doctorVisitEnabled', false);
+assert.equal(doctorOff.doctorVisitEnabled, false);
+assert.equal(isRemoteSettingsCustomized(doctorOff), true);
+const doctorBackOnInIcu = setRemoteAppMode(doctorOff, 'intensive_care');
+assert.equal(doctorBackOnInIcu.doctorVisitEnabled, true);
+const doctorDailyLife = setRemoteAppMode(doctorBackOnInIcu, 'user');
+assert.equal(doctorDailyLife.doctorVisitEnabled, false);
+const doctorExplicitOn = setRemoteSettingValue(doctorDailyLife, 'doctorVisitEnabled', true);
+assert.equal(getRemoteSettingValue(doctorExplicitOn, 'doctorVisitEnabled'), true);
+assert.equal(setRemoteAppMode(doctorExplicitOn, 'hospital').doctorVisitEnabled, true);
+
 console.log('logo hold remote settings ok');

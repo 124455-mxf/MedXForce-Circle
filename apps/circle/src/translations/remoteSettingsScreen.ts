@@ -255,7 +255,8 @@ const remoteSettingsEnglish = {
     analytics: 'Analytics',
     quickSettingsGear: 'Quick Settings',
     settingsTab: 'Settings',
-    logoOpensSettings: 'Logo opens Settings',
+      logoOpensSettings: 'Logo opens Settings',
+      doctorVisit: 'Doctor is here',
     impactAssessment: 'Impact',
     painAssessment: 'Pain',
     strengthReflexAssessment: 'Strength & reflex',
@@ -308,8 +309,10 @@ const remoteSettingsEnglish = {
     analytics: 'Statistics and analytics tab.',
     quickSettingsGear: 'Quick Settings gear in the sidebar.',
     settingsTab: 'Settings tab in the sidebar.',
-    logoOpensSettings:
-      'Hold the MedXForce logo for 7 seconds to open Settings. This stays available when the Settings tab is hidden.',
+      logoOpensSettings:
+        'Hold the MedXForce logo for 7 seconds to open Settings. This stays available when the Settings tab is hidden.',
+      doctorVisit:
+        'A doctor can scan a short code on the tablet to open Quick Answers and Check-in. On in ICU and Hospital, off in Daily Life.',
     impactAssessment: 'Show the impact assessment on the tablet.',
     painAssessment: 'Show the pain assessment on the tablet.',
     strengthReflexAssessment: 'Show the strength and reflex assessment on the tablet.',
@@ -663,7 +666,8 @@ const remoteSettingsGerman = {
     analytics: 'Analysen',
     quickSettingsGear: 'Schnelleinstellungen',
     settingsTab: 'Einstellungen',
-    logoOpensSettings: 'Logo öffnet Einstellungen',
+      logoOpensSettings: 'Logo öffnet Einstellungen',
+      doctorVisit: 'Arzt ist da',
     impactAssessment: 'Auswirkung',
     painAssessment: 'Schmerz',
     strengthReflexAssessment: 'Kraft & Reflex',
@@ -719,6 +723,8 @@ const remoteSettingsGerman = {
     settingsTab: 'Einstellungen-Tab in der Seitenleiste.',
     logoOpensSettings:
       'MedXForce-Logo 7 Sekunden halten, um die Einstellungen zu öffnen. Das bleibt möglich, wenn der Einstellungen-Tab ausgeblendet ist.',
+    doctorVisit:
+      'Ein Arzt kann einen kurzen Code auf dem Tablet scannen und Schnelle Antworten sowie Check-in öffnen. An in Intensivpflege und Krankenhaus, aus im Alltag.',
     impactAssessment: 'Auswirkungs-Bewertung auf dem Tablet anzeigen.',
     painAssessment: 'Schmerz-Bewertung auf dem Tablet anzeigen.',
     strengthReflexAssessment: 'Kraft- und Reflex-Bewertung auf dem Tablet anzeigen.',
@@ -1071,7 +1077,8 @@ const remoteSettingsSpanish = {
     analytics: 'Análisis',
     quickSettingsGear: 'Ajustes rápidos',
     settingsTab: 'Ajustes',
-    logoOpensSettings: 'El logo abre Ajustes',
+      logoOpensSettings: 'El logo abre Ajustes',
+      doctorVisit: 'El médico está aquí',
     impactAssessment: 'Impacto',
     painAssessment: 'Dolor',
     strengthReflexAssessment: 'Fuerza y reflejos',
@@ -1127,6 +1134,8 @@ const remoteSettingsSpanish = {
     settingsTab: 'Pestaña Ajustes en la barra lateral.',
     logoOpensSettings:
       'Mantén pulsado el logo de MedXForce 7 segundos para abrir Ajustes. Sigue disponible cuando la pestaña Ajustes está oculta.',
+    doctorVisit:
+      'Un médico puede escanear un código breve en la tableta para abrir Respuestas rápidas y el check-in. Activado en UCI y Hospital, desactivado en Vida diaria.',
     impactAssessment: 'Mostrar la evaluación de impacto en la tableta.',
     painAssessment: 'Mostrar la evaluación de dolor en la tableta.',
     strengthReflexAssessment: 'Mostrar la evaluación de fuerza y reflejos en la tableta.',
@@ -1479,7 +1488,8 @@ const remoteSettingsPolish = {
     analytics: 'Analityka',
     quickSettingsGear: 'Szybkie ustawienia',
     settingsTab: 'Ustawienia',
-    logoOpensSettings: 'Logo otwiera Ustawienia',
+      logoOpensSettings: 'Logo otwiera Ustawienia',
+      doctorVisit: 'Lekarz jest tutaj',
     impactAssessment: 'Wpływ',
     painAssessment: 'Ból',
     strengthReflexAssessment: 'Siła i odruchy',
@@ -1535,6 +1545,8 @@ const remoteSettingsPolish = {
     settingsTab: 'Zakładka Ustawienia w bocznym menu.',
     logoOpensSettings:
       'Przytrzymaj logo MedXForce przez 7 sekund, aby otworzyć Ustawienia. Działa też, gdy karta Ustawienia jest ukryta.',
+    doctorVisit:
+      'Lekarz może zeskanować krótki kod na tablecie i otworzyć Szybkie odpowiedzi oraz check-in. Włączone na OIOM i w szpitalu, wyłączone w życiu codziennym.',
     impactAssessment: 'Pokaż ocenę wpływu na tablecie.',
     painAssessment: 'Pokaż ocenę bólu na tablecie.',
     strengthReflexAssessment: 'Pokaż ocenę siły i odruchów na tablecie.',

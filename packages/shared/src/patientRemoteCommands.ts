@@ -20,7 +20,26 @@ export const PATIENT_REMOTE_COMMAND_TTL_MS = PATIENT_REMOTE_COMMAND_RESPONSE_TIM
 export type PatientRemoteCommandType =
   | 'open_daily_check_in'
   | 'open_doctor_visit'
-  | 'open_quick_answers';
+  | 'open_quick_answers'
+  | 'open_assessment';
+
+/** Same ids the doctor page can open on the tablet. */
+export const DOCTOR_VISIT_ASSESSMENT_IDS = [
+  'physical',
+  'impact',
+  'numbness',
+  'temperature',
+  'mobility',
+  'vision',
+  'speech',
+  'neurological',
+  'strengthReflex',
+  'emotional',
+] as const;
+
+export type DoctorVisitAssessmentId = (typeof DOCTOR_VISIT_ASSESSMENT_IDS)[number];
+
+export type QuickAnswerBlock = 'yesNo' | 'scale' | 'mood';
 
 export type PatientRemoteCommandStatus = 'pending' | 'acknowledged' | 'declined' | 'expired';
 
@@ -46,6 +65,11 @@ export interface PatientRemoteCommandDoc {
   requestedByName: string;
   requestedByRole?: string;
   acknowledgedAt?: number;
+  /** Doctor-visit question. Absent for the everyday Quick Answers card. */
+  quickAnswerQuestion?: string;
+  quickAnswerBlocks?: QuickAnswerBlock[];
+  /** Which assessment to open. Present for open_assessment. */
+  assessment?: DoctorVisitAssessmentId;
 }
 
 export function patientRemoteCommandDocRef(db: Firestore, patientId: string) {
@@ -65,7 +89,8 @@ export function parsePatientRemoteCommand(
   if (
     type !== 'open_daily_check_in' &&
     type !== 'open_doctor_visit' &&
-    type !== 'open_quick_answers'
+    type !== 'open_quick_answers' &&
+    type !== 'open_assessment'
   ) {
     return null;
   }
@@ -83,6 +108,24 @@ export function parsePatientRemoteCommand(
   const commandId = typeof data.commandId === 'string' ? data.commandId : '';
   if (!commandId || !requestedAt) return null;
 
+  const quickAnswerQuestion =
+    typeof data.quickAnswerQuestion === 'string' ? data.quickAnswerQuestion.trim().slice(0, 160) : '';
+  const quickAnswerBlocks = Array.isArray(data.quickAnswerBlocks)
+    ? data.quickAnswerBlocks.filter(
+        (item): item is QuickAnswerBlock => item === 'yesNo' || item === 'scale' || item === 'mood',
+      )
+    : [];
+  const doctorAsk =
+    quickAnswerQuestion.length >= 2 && quickAnswerBlocks.length > 0
+      ? { quickAnswerQuestion, quickAnswerBlocks }
+      : {};
+  const assessment = (DOCTOR_VISIT_ASSESSMENT_IDS as readonly string[]).includes(
+    typeof data.assessment === 'string' ? data.assessment : '',
+  )
+    ? (data.assessment as DoctorVisitAssessmentId)
+    : undefined;
+  if (type === 'open_assessment' && !assessment) return null;
+
   return {
     patientId,
     commandId,
@@ -96,6 +139,8 @@ export function parsePatientRemoteCommand(
       typeof data.requestedByRole === 'string' ? data.requestedByRole : undefined,
     acknowledgedAt:
       typeof data.acknowledgedAt === 'number' ? data.acknowledgedAt : undefined,
+    ...doctorAsk,
+    ...(assessment ? { assessment } : {}),
   };
 }
 
@@ -200,7 +245,11 @@ export function patientRemoteCommandPatientBannerText(
     case 'open_doctor_visit':
       return `${who} is asking you to start recording a meeting.`;
     case 'open_quick_answers':
-      return `${who} is asking you to open Quick Answers.`;
+      return command.quickAnswerQuestion
+        ? `${who} is asking: ${command.quickAnswerQuestion}`
+        : `${who} is asking you to open Quick Answers.`;
+    case 'open_assessment':
+      return `${who} is asking you to open an assessment.`;
     default:
       return `${who} sent a request to your tablet.`;
   }
