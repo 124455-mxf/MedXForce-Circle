@@ -2,6 +2,7 @@ import {
   circleThreadPostBoldTitleLine,
   isAnnouncementThreadPost,
   isAppointmentInviteThreadPost,
+  isDoctorVisitThreadPost,
   isDropInThreadPost,
   isPollThreadPost,
   isVisitCaptureThreadPost,
@@ -17,6 +18,7 @@ import { CircleDropInTranscriptMessage } from './CircleDropInTranscriptMessage';
 import { CircleMessageBodyPreview } from './CircleMessageBodyPreview';
 import { CircleStoredTranslationMessage } from './CircleStoredTranslationMessage';
 import { CirclePollPost } from './CirclePollPost';
+import { CircleDoctorVisitPost } from './CircleDoctorVisitPost';
 import { CircleVisitCapturePost } from './CircleVisitCapturePost';
 
 export function CirclePostBodyRenderer({
@@ -107,6 +109,10 @@ export function CirclePostBodyRenderer({
         onTakeNotes={onTakeNotes}
       />
     );
+  }
+
+  if (isDoctorVisitThreadPost(post)) {
+    return <CircleDoctorVisitPost note={post.doctorVisit} viewerLanguage={viewerLanguage} t={t} />;
   }
 
   if (isVisitCaptureThreadPost(post)) {

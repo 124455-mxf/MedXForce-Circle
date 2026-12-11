@@ -39,7 +39,7 @@ export const DOCTOR_VISIT_ASSESSMENT_IDS = [
 
 export type DoctorVisitAssessmentId = (typeof DOCTOR_VISIT_ASSESSMENT_IDS)[number];
 
-export type QuickAnswerBlock = 'yesNo' | 'scale' | 'mood';
+export type QuickAnswerBlock = 'yesNo' | 'scale' | 'mood' | 'typed';
 
 export type PatientRemoteCommandStatus = 'pending' | 'acknowledged' | 'declined' | 'expired';
 
@@ -112,7 +112,8 @@ export function parsePatientRemoteCommand(
     typeof data.quickAnswerQuestion === 'string' ? data.quickAnswerQuestion.trim().slice(0, 160) : '';
   const quickAnswerBlocks = Array.isArray(data.quickAnswerBlocks)
     ? data.quickAnswerBlocks.filter(
-        (item): item is QuickAnswerBlock => item === 'yesNo' || item === 'scale' || item === 'mood',
+        (item): item is QuickAnswerBlock =>
+          item === 'yesNo' || item === 'scale' || item === 'mood' || item === 'typed',
       )
     : [];
   const doctorAsk =

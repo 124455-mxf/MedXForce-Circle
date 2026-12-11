@@ -2,6 +2,7 @@ import {
   circleThreadPostBoldTitleLine,
   isAppointmentInviteThreadPost,
   isCirclePollClosed,
+  isDoctorVisitThreadPost,
   isDropInThreadPost,
   isPollThreadPost,
   isVisitCaptureThreadPost,
@@ -24,6 +25,25 @@ import { careTransitionPackIdFromAnnouncementPost } from './careTransitionAnnoun
 
 const INBOX_TITLE_CHARS = 80;
 const INBOX_SNIPPET_CHARS = 120;
+
+const DOCTOR_VISIT_ASSESSMENT_KEYS: Record<string, string> = {
+  physical: 'circle.doctorVisitAssessmentPhysical',
+  impact: 'circle.doctorVisitAssessmentImpact',
+  numbness: 'circle.doctorVisitAssessmentNumbness',
+  temperature: 'circle.doctorVisitAssessmentTemperature',
+  mobility: 'circle.doctorVisitAssessmentMobility',
+  vision: 'circle.doctorVisitAssessmentVision',
+  speech: 'circle.doctorVisitAssessmentSpeech',
+  neurological: 'circle.doctorVisitAssessmentNeurological',
+  strengthReflex: 'circle.doctorVisitAssessmentStrength',
+  emotional: 'circle.doctorVisitAssessmentMood',
+};
+
+export function doctorVisitLineTitle(t: CircleTranslator, title: string): string {
+  if (title === 'check_in') return t('circle.doctorVisitCheckIn');
+  const key = DOCTOR_VISIT_ASSESSMENT_KEYS[title];
+  return key ? t(key) : title;
+}
 
 function trimInboxSnippet(text: string, max = INBOX_SNIPPET_CHARS): string {
   const trimmed = text.trim();
@@ -80,6 +100,7 @@ export function circlePostInboxTitle(
     const parsed = parseDropInTranscriptText(post.text);
     if (parsed?.titleLine) return parsed.titleLine;
   }
+  if (isDoctorVisitThreadPost(post)) return t('circle.doctorVisitHeading');
   if (isVisitCaptureThreadPost(post)) {
     const parsed = parseVisitCapturePostText(post.text);
     if (parsed?.dateLabel) {
@@ -115,6 +136,12 @@ export function circlePostInboxSnippet(
   const parsedDropIn = parseDropInTranscriptText(post.text);
   if (parsedDropIn) {
     return trimInboxSnippet(buildDropInPostPreviewText(parsedDropIn));
+  }
+  if (isDoctorVisitThreadPost(post)) {
+    const line = post.doctorVisit?.lines.find((item) => item.answer) || post.doctorVisit?.lines[0];
+    if (!line) return t('circle.doctorVisitNoAnswers');
+    const title = doctorVisitLineTitle(t, line.title);
+    return trimInboxSnippet(line.answer ? `${title} · ${line.answer}` : title);
   }
   const parsedVisit = parseVisitCapturePostText(post.text);
   if (parsedVisit) {
@@ -231,6 +258,7 @@ export function circlePostDetailSubtitle(
   ownRoleLabel: string,
   authorDisplayName = post.authorName,
 ): string {
+  if (isDoctorVisitThreadPost(post)) return post.doctorVisit?.doctorName || authorDisplayName;
   if (isOwn) return ownRoleLabel;
   return `${authorDisplayName} · ${translateCircleMemberRole(t, post.authorRole)}`;
 }
@@ -242,6 +270,7 @@ export function circlePostInboxRowAuthorLine(
   ownRoleLabel: string,
   authorDisplayName = post.authorName,
 ): string {
+  if (isDoctorVisitThreadPost(post)) return post.doctorVisit?.doctorName || authorDisplayName;
   if (post.authorUid === viewerUid) {
     return `${t('circle.you')} · ${ownRoleLabel}`;
   }

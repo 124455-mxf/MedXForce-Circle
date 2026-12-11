@@ -4,6 +4,7 @@ import {
   isAppointmentInviteVisibleToMember,
   isCirclePollClosed,
   isCircleThreadPostHiddenForUser,
+  isDoctorVisitThreadPost,
   isDropInThreadPost,
   isPollThreadPost,
   isVisitCaptureThreadPost,
@@ -54,6 +55,7 @@ export function partitionCirclePostInboxViews(views: readonly CirclePostInboxVie
 }
 
 export function circlePostCategory(post: CircleMemberThreadPost): CirclePostCategory {
+  if (isDoctorVisitThreadPost(post)) return 'visit_captures';
   if (isDropInThreadPost(post)) return 'drop_ins';
   if (isVisitCaptureThreadPost(post)) return 'visit_captures';
   if (isAnnouncementThreadPost(post)) return 'announcements';
@@ -185,8 +187,12 @@ export function isCirclePostUnread(
 ): boolean {
   if (options?.suppressUnread) return false;
   const closedPoll = isPollThreadPost(post) && isCirclePollClosed(post);
+  // A doctor-visit note is filed under the member who showed the code, but the
+  // note itself comes from the visit. It stays unread for that member too.
+  // A meeting recording stays read for the person who recorded it.
+  const incoming = isDoctorVisitThreadPost(post) || post.authorUid !== userUid;
   // Closed polls stay out of unread unless someone else replied (results notice).
-  if (!closedPoll && post.authorUid !== userUid && post.createdAt > lastReadAt) return true;
+  if (!closedPoll && incoming && post.createdAt > lastReadAt) return true;
   if (
     post.lastReplyAt &&
     post.lastReplyAt > lastReadAt &&

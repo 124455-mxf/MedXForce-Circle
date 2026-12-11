@@ -1,9 +1,12 @@
 import './nodeWindowShim';
 import assert from 'node:assert/strict';
 import {
-  resolveCircleInboxViewForThread,
+  circlePostCategory,
   circlePostInboxViewsForMember,
+  isCirclePostUnread,
+  resolveCircleInboxViewForThread,
 } from './circlePostInboxViews';
+import type { CircleMemberThreadPost } from '@medxforce/shared';
 
 const proxy = 'proxy';
 const caregiver = 'caregiver';
@@ -52,5 +55,27 @@ assert.equal(
   circlePostInboxViewsForMember('open', friend).includes('appointments'),
   false,
 );
+
+assert.equal(
+  circlePostCategory({ postKind: 'doctor_visit', text: 'Doctor visit' } as CircleMemberThreadPost),
+  'visit_captures',
+);
+
+const ownDoctorVisit = {
+  postKind: 'doctor_visit',
+  authorUid: 'proxy-1',
+  createdAt: 100,
+} as CircleMemberThreadPost;
+const ownRecording = {
+  postKind: 'visit_capture',
+  authorUid: 'proxy-1',
+  createdAt: 100,
+} as CircleMemberThreadPost;
+
+assert.equal(isCirclePostUnread(ownDoctorVisit, 'proxy-1', 0), true);
+assert.equal(isCirclePostUnread(ownDoctorVisit, 'proxy-1', 100), false);
+assert.equal(isCirclePostUnread(ownDoctorVisit, 'caregiver-2', 0), true);
+assert.equal(isCirclePostUnread(ownRecording, 'proxy-1', 0), false);
+assert.equal(isCirclePostUnread(ownRecording, 'caregiver-2', 0), true);
 
 console.log('circlePostInboxViews audience-folder persistence ok');

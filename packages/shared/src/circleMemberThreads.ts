@@ -19,6 +19,23 @@ export const CIRCLE_THREAD_POST_DELETE_WINDOW_MS = 30 * 60 * 1000;
 /** All-to-all circle member threads (not patient ↔ member messaging). */
 export type CircleMemberThreadKind = 'open' | 'restricted';
 
+export type DoctorVisitCircleLine = {
+  /** Question text, `check_in`, or an assessment id. */
+  title: string;
+  answer: string;
+};
+
+export type DoctorVisitCircleNote = {
+  doctorName: string;
+  connectedAt: number;
+  endedAt: number;
+  lines: DoctorVisitCircleLine[];
+};
+
+export function isDoctorVisitThreadPost(post: { postKind?: string }): boolean {
+  return post.postKind === 'doctor_visit';
+}
+
 export type CircleMemberThreadPostTranslation = {
   language: string;
   text: string;
@@ -45,9 +62,12 @@ export interface CircleMemberThreadPost {
     | 'discussion'
     | 'announcement'
     | 'visit_capture'
+    | 'doctor_visit'
     | 'drop_in'
     | 'appointment_invite'
     | 'poll';
+  /** Bedside doctor visit note. Shown in Meeting captures, separate from a recording. */
+  doctorVisit?: DoctorVisitCircleNote;
   visitCaptureId?: string;
   careCalendarEntryId?: string;
   inviteTargetUids?: string[];
@@ -273,6 +293,7 @@ export function circleThreadPostBoldTitleLine(post: {
 }): boolean {
   return (
     isVisitCaptureThreadPost(post) ||
+    isDoctorVisitThreadPost(post) ||
     isDropInThreadPost(post) ||
     isAppointmentInviteThreadPost(post) ||
     post.postKind === 'poll'
@@ -290,6 +311,7 @@ export function isDiscussionThreadPost(post: {
 }): boolean {
   if (
     isVisitCaptureThreadPost(post)
+    || isDoctorVisitThreadPost(post)
     || isDropInThreadPost(post)
     || isAppointmentInviteThreadPost(post)
     || isAnnouncementThreadPost(post)
@@ -332,6 +354,8 @@ export function parseCircleMemberThreadPost(
     postKind:
       data.postKind === 'visit_capture'
         ? 'visit_capture'
+        : data.postKind === 'doctor_visit'
+          ? 'doctor_visit'
         : data.postKind === 'drop_in'
           ? 'drop_in'
           : data.postKind === 'announcement'
@@ -343,6 +367,7 @@ export function parseCircleMemberThreadPost(
               : data.postKind === 'poll'
                 ? 'poll'
                 : undefined,
+    doctorVisit: parseDoctorVisitCircleNote(data.doctorVisit),
     visitCaptureId: data.visitCaptureId ? String(data.visitCaptureId) : undefined,
     careCalendarEntryId: data.careCalendarEntryId ? String(data.careCalendarEntryId) : undefined,
     inviteTargetUids: Array.isArray(data.inviteTargetUids)
@@ -370,6 +395,26 @@ export function parseCircleMemberThreadPost(
         ? data.pollVoteCount
         : undefined,
   };
+}
+
+function parseDoctorVisitCircleNote(raw: unknown): DoctorVisitCircleNote | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const note = raw as { doctorName?: unknown; connectedAt?: unknown; endedAt?: unknown; lines?: unknown };
+  const doctorName = typeof note.doctorName === 'string' ? note.doctorName.trim().slice(0, 80) : '';
+  const connectedAt = Number(note.connectedAt);
+  const endedAt = Number(note.endedAt);
+  if (!doctorName || !Number.isFinite(connectedAt) || !Number.isFinite(endedAt)) return undefined;
+  const lines = Array.isArray(note.lines)
+    ? note.lines.slice(0, 40).flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const line = item as { title?: unknown; answer?: unknown };
+        const title = typeof line.title === 'string' ? line.title.trim().slice(0, 200) : '';
+        const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
+        if (!title && !answer) return [];
+        return [{ title, answer }];
+      })
+    : [];
+  return { doctorName, connectedAt, endedAt, lines };
 }
 
 function parsePollDescription(raw: unknown): string | undefined {

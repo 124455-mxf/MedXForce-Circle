@@ -46,6 +46,8 @@ import {
   isPatientActivityCompactVisible,
   isPatientInsightsPreviewRemindersEnabled,
   getRemoteSettingValue,
+  setRemoteSettingValue,
+  writeRemoteSettings,
   isRemoteSettingsCustomized,
   normalizeMemberRole,
   shouldHideDeclinedAppointmentForContact,
@@ -657,6 +659,9 @@ function LivePatientWidget({
   onPromptDoctorVisit,
   onPromptQuickAnswers,
   onShowDoctorCode,
+  onEnableDoctorVisit,
+  doctorVisitEnabling = false,
+  doctorVisitEnableError,
   doctorCodeNotice,
   onDropIn,
   onResumeDropIn,
@@ -677,6 +682,9 @@ function LivePatientWidget({
   onPromptDoctorVisit: () => void;
   onPromptQuickAnswers: () => void;
   onShowDoctorCode?: () => void;
+  onEnableDoctorVisit?: () => void;
+  doctorVisitEnabling?: boolean;
+  doctorVisitEnableError?: string | null;
   doctorCodeNotice?: string | null;
   onDropIn?: () => void;
   onResumeDropIn?: () => void;
@@ -859,6 +867,22 @@ function LivePatientWidget({
                     />
                     {doctorCodeNotice ? (
                       <p className="mt-1 px-1 text-[11px] text-slate-500 leading-snug">{doctorCodeNotice}</p>
+                    ) : null}
+                  </div>
+                ) : onEnableDoctorVisit ? (
+                  <div className="col-span-2">
+                    <LiveRemotePromptChip
+                      label={
+                        doctorVisitEnabling
+                          ? t('dashboard.doctorCodeEnabling')
+                          : t('dashboard.doctorCodeEnable')
+                      }
+                      icon={QrCode}
+                      onClick={onEnableDoctorVisit}
+                      disabled={doctorVisitEnabling}
+                    />
+                    {doctorVisitEnableError ? (
+                      <p className="mt-1 px-1 text-[11px] text-rose-600 leading-snug">{doctorVisitEnableError}</p>
                     ) : null}
                   </div>
                 ) : null}
@@ -1219,6 +1243,30 @@ export function CircleDashboardScreen({
   const [sentCommandThisOpen, setSentCommandThisOpen] = useState(false);
   const [doctorCodeNotice, setDoctorCodeNotice] = useState<string | null>(null);
   const doctorCodeNoticeTimerRef = useRef<number | null>(null);
+  const [doctorVisitEnabling, setDoctorVisitEnabling] = useState(false);
+  const [doctorVisitEnabledLocal, setDoctorVisitEnabledLocal] = useState(false);
+  const [doctorVisitEnableError, setDoctorVisitEnableError] = useState<string | null>(null);
+  const doctorVisitEnableStampRef = useRef(0);
+  const doctorVisitPatientIdRef = useRef(patient.patientId);
+  doctorVisitPatientIdRef.current = patient.patientId;
+
+  useEffect(() => {
+    setDoctorVisitEnabling(false);
+    setDoctorVisitEnabledLocal(false);
+    setDoctorVisitEnableError(null);
+    doctorVisitEnableStampRef.current = 0;
+  }, [patient.patientId]);
+
+  useEffect(() => {
+    if (!remoteSettings || !doctorVisitEnabledLocal) return;
+    if (getRemoteSettingValue(remoteSettings, 'doctorVisitEnabled') === true) {
+      setDoctorVisitEnabledLocal(false);
+      return;
+    }
+    if ((remoteSettings.updatedAt ?? 0) > doctorVisitEnableStampRef.current) {
+      setDoctorVisitEnabledLocal(false);
+    }
+  }, [remoteSettings, doctorVisitEnabledLocal]);
 
   const clearDoctorCodeNoticeAt = (expiresAt: number) => {
     if (doctorCodeNoticeTimerRef.current != null) {
@@ -2056,6 +2104,40 @@ export function CircleDashboardScreen({
     isWidgetVisible(widget.key),
   );
 
+  const doctorVisitReady =
+    !!remoteSettings &&
+    (doctorVisitEnabledLocal ||
+      getRemoteSettingValue(remoteSettings, 'doctorVisitEnabled') === true);
+
+  const handleEnableDoctorVisit = async () => {
+    if (!remoteSettings || doctorVisitEnabling) return;
+    const requestedPatientId = patient.patientId;
+    const stamp = Date.now();
+    doctorVisitEnableStampRef.current = stamp;
+    setDoctorVisitEnabling(true);
+    setDoctorVisitEnableError(null);
+    try {
+      const next = setRemoteSettingValue(remoteSettings, 'doctorVisitEnabled', true);
+      await writeRemoteSettings(db, {
+        ...next,
+        patientId: requestedPatientId,
+        updatedAt: stamp,
+        updatedByUid: user.uid,
+        updatedByName: user.displayName || user.email || 'Circle member',
+        updatedByRole: patient.role,
+        source: 'circle',
+      });
+      if (doctorVisitPatientIdRef.current !== requestedPatientId) return;
+      setDoctorVisitEnabledLocal(true);
+    } catch (err) {
+      console.warn('[doctor-visit] enable', err);
+      if (doctorVisitPatientIdRef.current !== requestedPatientId) return;
+      setDoctorVisitEnableError(t('dashboard.doctorCodeEnableFailed'));
+    } finally {
+      if (doctorVisitPatientIdRef.current === requestedPatientId) setDoctorVisitEnabling(false);
+    }
+  };
+
   const handleShowDoctorCode = async () => {
     setDoctorCodeNotice(null);
     try {
@@ -2191,12 +2273,17 @@ export function CircleDashboardScreen({
                   setConfirmCommandType('open_quick_answers');
                 }}
                 onShowDoctorCode={
-                  showRemotePrompts &&
-                  !!remoteSettings &&
-                  getRemoteSettingValue(remoteSettings, 'doctorVisitEnabled') === true
+                  showRemotePrompts && doctorVisitReady
                     ? () => void handleShowDoctorCode()
                     : undefined
                 }
+                onEnableDoctorVisit={
+                  showRemotePrompts && !!remoteSettings && !doctorVisitReady
+                    ? () => void handleEnableDoctorVisit()
+                    : undefined
+                }
+                doctorVisitEnabling={doctorVisitEnabling}
+                doctorVisitEnableError={doctorVisitEnableError}
                 doctorCodeNotice={doctorCodeNotice}
                 onDropIn={onRequestDropIn}
                 dropInFeatureEnabled={dropInFeatureEnabled}
