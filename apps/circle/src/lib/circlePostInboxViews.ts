@@ -2,11 +2,15 @@ import {
   isAnnouncementThreadPost,
   isAppointmentInviteThreadPost,
   isAppointmentInviteVisibleToMember,
+  isCirclePollClosed,
   isCircleThreadPostHiddenForUser,
+  isDoctorVisitThreadPost,
   isDropInThreadPost,
+  isPollThreadPost,
   isVisitCaptureThreadPost,
   canParticipateInCircleOpenThread,
   canViewCircleAppointmentInvites,
+  normalizeMemberRole,
   type CareCalendarMemberInviteContext,
   type CircleMemberThreadKind,
   type CircleMemberThreadPost,
@@ -16,6 +20,7 @@ import {
 export type CirclePostInboxView =
   | 'discussion'
   | 'announcements'
+  | 'care_transition'
   | 'appointments'
   | 'drop_ins'
   | 'visit_captures'
@@ -26,6 +31,7 @@ export type CirclePostCategory = Exclude<CirclePostInboxView, 'hidden'>;
 /** Folders shown as icon-only tabs at the start of the Circle inbox strip. */
 export const CIRCLE_POST_INBOX_ICON_VIEWS: readonly CirclePostInboxView[] = [
   'announcements',
+  'care_transition',
   'visit_captures',
   'appointments',
   'drop_ins',
@@ -49,6 +55,7 @@ export function partitionCirclePostInboxViews(views: readonly CirclePostInboxVie
 }
 
 export function circlePostCategory(post: CircleMemberThreadPost): CirclePostCategory {
+  if (isDoctorVisitThreadPost(post)) return 'visit_captures';
   if (isDropInThreadPost(post)) return 'drop_ins';
   if (isVisitCaptureThreadPost(post)) return 'visit_captures';
   if (isAnnouncementThreadPost(post)) return 'announcements';
@@ -61,17 +68,42 @@ export function circlePostInboxViewsForThread(
   memberRole: string,
 ): CirclePostInboxView[] {
   if (threadKind === 'open') {
-    const views: CirclePostInboxView[] = ['discussion', 'announcements'];
+    const views: CirclePostInboxView[] = ['discussion', 'announcements', 'care_transition'];
     if (canViewCircleAppointmentInvites(memberRole)) {
       views.push('appointments');
     }
     if (canParticipateInCircleOpenThread(memberRole)) {
       views.push('visit_captures');
     }
+    views.push('drop_ins');
     views.push('hidden');
     return views;
   }
-  return ['discussion', 'announcements', 'drop_ins', 'visit_captures', 'hidden'];
+  return ['discussion', 'announcements', 'care_transition', 'drop_ins', 'visit_captures', 'hidden'];
+}
+
+/** Folders a member can open in this audience, including role-specific omissions. */
+export function circlePostInboxViewsForMember(
+  threadKind: CircleMemberThreadKind,
+  memberRole: string,
+): CirclePostInboxView[] {
+  const views = circlePostInboxViewsForThread(threadKind, memberRole);
+  // Friends stay informed via announcements; checklist tab is for care team + family.
+  if (normalizeMemberRole(memberRole) === 'friend') {
+    return views.filter((view) => view !== 'care_transition');
+  }
+  return views;
+}
+
+/** Keep the current folder when flipping Care team ↔ Everybody, unless it is missing on that side. */
+export function resolveCircleInboxViewForThread(
+  view: CirclePostInboxView,
+  threadKind: CircleMemberThreadKind,
+  memberRole: string,
+): CirclePostInboxView {
+  return circlePostInboxViewsForMember(threadKind, memberRole).includes(view)
+    ? view
+    : 'discussion';
 }
 
 export function postMatchesInboxView(
@@ -86,6 +118,8 @@ export function postMatchesInboxView(
   >,
   memberRole?: string,
 ): boolean {
+  // Care transition readiness is checklist-driven, not a post category.
+  if (view === 'care_transition') return false;
   if (!isAppointmentInviteVisibleToMember(post, viewerUid, inviteContext, memberRole)) return false;
   const isHidden = isCircleThreadPostHiddenForUser(hiddenByPostId, post.id, threadKind);
   if (view === 'hidden') return isHidden;
@@ -152,7 +186,13 @@ export function isCirclePostUnread(
   options?: { suppressUnread?: boolean },
 ): boolean {
   if (options?.suppressUnread) return false;
-  if (post.authorUid !== userUid && post.createdAt > lastReadAt) return true;
+  const closedPoll = isPollThreadPost(post) && isCirclePollClosed(post);
+  // A doctor-visit note is filed under the member who showed the code, but the
+  // note itself comes from the visit. It stays unread for that member too.
+  // A meeting recording stays read for the person who recorded it.
+  const incoming = isDoctorVisitThreadPost(post) || post.authorUid !== userUid;
+  // Closed polls stay out of unread unless someone else replied (results notice).
+  if (!closedPoll && incoming && post.createdAt > lastReadAt) return true;
   if (
     post.lastReplyAt &&
     post.lastReplyAt > lastReadAt &&
@@ -234,6 +274,7 @@ export function summarizeUnreadInboxFolders(
   const views: CirclePostCategory[] = [
     'discussion',
     'announcements',
+    'care_transition',
     'appointments',
     'visit_captures',
     'drop_ins',

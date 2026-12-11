@@ -1,17 +1,24 @@
 import {
   circleThreadPostBoldTitleLine,
+  isAnnouncementThreadPost,
   isAppointmentInviteThreadPost,
+  isDoctorVisitThreadPost,
   isDropInThreadPost,
+  isPollThreadPost,
   isVisitCaptureThreadPost,
+  normalizeMemberRole,
   type CircleMemberThreadPost,
 } from '@medxforce/shared';
 import type { Firestore } from 'firebase/firestore';
 import type { CircleUiLanguage } from '../lib/circleLanguages';
 import type { CircleTranslator } from '../lib/circleI18nContext';
+import { CircleAnnouncementPost } from './CircleAnnouncementPost';
 import { CircleAppointmentInvitePost } from './CircleAppointmentInvitePost';
 import { CircleDropInTranscriptMessage } from './CircleDropInTranscriptMessage';
 import { CircleMessageBodyPreview } from './CircleMessageBodyPreview';
 import { CircleStoredTranslationMessage } from './CircleStoredTranslationMessage';
+import { CirclePollPost } from './CirclePollPost';
+import { CircleDoctorVisitPost } from './CircleDoctorVisitPost';
 import { CircleVisitCapturePost } from './CircleVisitCapturePost';
 
 export function CirclePostBodyRenderer({
@@ -30,6 +37,9 @@ export function CirclePostBodyRenderer({
   memberDisplayName,
   memberRole,
   onRecordVisit,
+  onTakeNotes,
+  authorDisplayName,
+  translationTargetLanguages,
 }: {
   post: CircleMemberThreadPost;
   isOwn: boolean;
@@ -46,8 +56,40 @@ export function CirclePostBodyRenderer({
   memberDisplayName?: string;
   memberRole?: string;
   onRecordVisit?: (entryId?: string) => void;
+  onTakeNotes?: (entryId: string, dateKey: string) => void;
+  authorDisplayName?: string;
+  translationTargetLanguages?: CircleUiLanguage[];
 }) {
   const resolvedBoldFirstLine = boldFirstLine ?? circleThreadPostBoldTitleLine(post);
+
+  if (isAnnouncementThreadPost(post)) {
+    return (
+      <CircleAnnouncementPost
+        post={post}
+        isOwn={isOwn}
+        viewerLanguage={viewerLanguage}
+        t={t}
+      />
+    );
+  }
+
+  if (isPollThreadPost(post) && db && patientId && memberUid) {
+    return (
+      <CirclePollPost
+        post={post}
+        db={db}
+        patientId={patientId}
+        memberUid={memberUid}
+        memberDisplayName={memberDisplayName}
+        isProxy={normalizeMemberRole(memberRole ?? '') === 'proxy'}
+        memberRole={memberRole}
+        isOwn={isOwn}
+        viewerLanguage={viewerLanguage}
+        translationTargetLanguages={translationTargetLanguages}
+        t={t}
+      />
+    );
+  }
 
   if (isAppointmentInviteThreadPost(post) && db && patientId && memberUid) {
     return (
@@ -64,8 +106,13 @@ export function CirclePostBodyRenderer({
         t={t}
         disableTruncate={disableTruncate}
         onRecordVisit={onRecordVisit}
+        onTakeNotes={onTakeNotes}
       />
     );
+  }
+
+  if (isDoctorVisitThreadPost(post)) {
+    return <CircleDoctorVisitPost note={post.doctorVisit} viewerLanguage={viewerLanguage} t={t} />;
   }
 
   if (isVisitCaptureThreadPost(post)) {
@@ -76,6 +123,11 @@ export function CirclePostBodyRenderer({
         viewerLanguage={viewerLanguage}
         t={t}
         disableTruncate={disableTruncate}
+        capturedByDisplayName={authorDisplayName}
+        db={db}
+        patientId={patientId}
+        careCalendarEntryId={post.careCalendarEntryId}
+        onOpenAppointment={onTakeNotes}
       />
     );
   }
@@ -86,7 +138,7 @@ export function CirclePostBodyRenderer({
         text={post.text}
         translations={post.translations}
         viewerLanguage={viewerLanguage}
-        className="text-slate-700 font-medium"
+        className="text-slate-700 text-base font-medium"
         t={t}
         disableTruncate={disableTruncate}
       />
@@ -97,7 +149,7 @@ export function CirclePostBodyRenderer({
     return (
       <CircleMessageBodyPreview
         text={post.text}
-        className="text-slate-700"
+        className="text-slate-700 text-base"
         boldFirstLine={resolvedBoldFirstLine}
         disableTruncate={disableTruncate}
       />
@@ -109,7 +161,7 @@ export function CirclePostBodyRenderer({
       text={post.text}
       translations={post.translations}
       viewerLanguage={viewerLanguage}
-      className="text-slate-700 font-medium"
+      className="text-slate-700 text-base font-medium"
       t={t}
       translateIfMissing
       boldFirstLine={resolvedBoldFirstLine}
