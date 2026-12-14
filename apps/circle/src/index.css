@@ -17,6 +17,16 @@ body {
   @apply bg-[#F8FAFC] text-slate-900 font-sans antialiased;
 }
 
+@keyframes question-wait-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.question-wait-blink {
+  animation: question-wait-blink 1.2s ease-in-out infinite;
+}
+
 @keyframes gallery-reaction-pop {
   0% {
     opacity: 1;

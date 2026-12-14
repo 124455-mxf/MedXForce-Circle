@@ -3,6 +3,7 @@ import {
   isAppointmentInviteThreadPost,
   isCirclePollClosed,
   isDoctorVisitThreadPost,
+  isQuestionSessionThreadPost,
   isDropInThreadPost,
   isPollThreadPost,
   isVisitCaptureThreadPost,
@@ -101,6 +102,7 @@ export function circlePostInboxTitle(
     if (parsed?.titleLine) return parsed.titleLine;
   }
   if (isDoctorVisitThreadPost(post)) return t('circle.doctorVisitHeading');
+  if (isQuestionSessionThreadPost(post)) return t('circle.questionSessionHeading');
   if (isVisitCaptureThreadPost(post)) {
     const parsed = parseVisitCapturePostText(post.text);
     if (parsed?.dateLabel) {
@@ -142,6 +144,11 @@ export function circlePostInboxSnippet(
     if (!line) return t('circle.doctorVisitNoAnswers');
     const title = doctorVisitLineTitle(t, line.title);
     return trimInboxSnippet(line.answer ? `${title} · ${line.answer}` : title);
+  }
+  if (isQuestionSessionThreadPost(post)) {
+    const line = post.questionSession?.lines.find((item) => item.answer) || post.questionSession?.lines[0];
+    if (!line) return t('circle.questionSessionNoAnswers');
+    return trimInboxSnippet(line.answer ? `${line.question} · ${line.answer}` : line.question);
   }
   const parsedVisit = parseVisitCapturePostText(post.text);
   if (parsedVisit) {
@@ -259,6 +266,7 @@ export function circlePostDetailSubtitle(
   authorDisplayName = post.authorName,
 ): string {
   if (isDoctorVisitThreadPost(post)) return post.doctorVisit?.doctorName || authorDisplayName;
+  if (isQuestionSessionThreadPost(post)) return post.questionSession?.askedByName || authorDisplayName;
   if (isOwn) return ownRoleLabel;
   return `${authorDisplayName} · ${translateCircleMemberRole(t, post.authorRole)}`;
 }
@@ -271,6 +279,7 @@ export function circlePostInboxRowAuthorLine(
   authorDisplayName = post.authorName,
 ): string {
   if (isDoctorVisitThreadPost(post)) return post.doctorVisit?.doctorName || authorDisplayName;
+  if (isQuestionSessionThreadPost(post)) return post.questionSession?.askedByName || authorDisplayName;
   if (post.authorUid === viewerUid) {
     return `${t('circle.you')} · ${ownRoleLabel}`;
   }

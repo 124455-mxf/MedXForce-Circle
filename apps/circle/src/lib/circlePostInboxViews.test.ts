@@ -60,6 +60,10 @@ assert.equal(
   circlePostCategory({ postKind: 'doctor_visit', text: 'Doctor visit' } as CircleMemberThreadPost),
   'visit_captures',
 );
+assert.equal(
+  circlePostCategory({ postKind: 'question_session', text: 'Questions' } as CircleMemberThreadPost),
+  'visit_captures',
+);
 
 const ownDoctorVisit = {
   postKind: 'doctor_visit',

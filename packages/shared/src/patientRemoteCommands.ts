@@ -1,6 +1,7 @@
 import {
   doc,
   onSnapshot,
+  runTransaction,
   setDoc,
   updateDoc,
   type Firestore,
@@ -65,9 +66,17 @@ export interface PatientRemoteCommandDoc {
   requestedByName: string;
   requestedByRole?: string;
   acknowledgedAt?: number;
-  /** Doctor-visit question. Absent for the everyday Quick Answers card. */
+  /** Doctor-visit or Circle question. Absent for the everyday Quick Answers card. */
   quickAnswerQuestion?: string;
   quickAnswerBlocks?: QuickAnswerBlock[];
+  /** Circle question session. Follow-ups reuse it so the tablet does not ask again. */
+  quickAnswerSessionId?: string;
+  /** Set when Circle ends that question session. The tablet then clears those answers. */
+  quickAnswerSessionEndedAt?: number;
+  /** Patient reply to a Circle question. Absent until they answer or close. */
+  quickAnswerReply?: string;
+  quickAnswerReplyAt?: number;
+  quickAnswerClosed?: boolean;
   /** Which assessment to open. Present for open_assessment. */
   assessment?: DoctorVisitAssessmentId;
 }
@@ -116,9 +125,29 @@ export function parsePatientRemoteCommand(
           item === 'yesNo' || item === 'scale' || item === 'mood' || item === 'typed',
       )
     : [];
+  const quickAnswerSessionId =
+    typeof data.quickAnswerSessionId === 'string' ? data.quickAnswerSessionId.trim().slice(0, 40) : '';
   const doctorAsk =
     quickAnswerQuestion.length >= 2 && quickAnswerBlocks.length > 0
-      ? { quickAnswerQuestion, quickAnswerBlocks }
+      ? {
+          quickAnswerQuestion,
+          quickAnswerBlocks,
+          ...(quickAnswerSessionId.length >= 8 ? { quickAnswerSessionId } : {}),
+        }
+      : {};
+  const quickAnswerReplyAt =
+    typeof data.quickAnswerReplyAt === 'number' ? data.quickAnswerReplyAt : undefined;
+  const quickAnswerReply =
+    quickAnswerReplyAt != null && typeof data.quickAnswerReply === 'string'
+      ? data.quickAnswerReply.slice(0, 500)
+      : undefined;
+  const replyFields =
+    quickAnswerReplyAt != null
+      ? {
+          quickAnswerReply: quickAnswerReply ?? '',
+          quickAnswerReplyAt,
+          quickAnswerClosed: data.quickAnswerClosed === true,
+        }
       : {};
   const assessment = (DOCTOR_VISIT_ASSESSMENT_IDS as readonly string[]).includes(
     typeof data.assessment === 'string' ? data.assessment : '',
@@ -141,6 +170,10 @@ export function parsePatientRemoteCommand(
     acknowledgedAt:
       typeof data.acknowledgedAt === 'number' ? data.acknowledgedAt : undefined,
     ...doctorAsk,
+    ...replyFields,
+    ...(typeof data.quickAnswerSessionEndedAt === 'number'
+      ? { quickAnswerSessionEndedAt: data.quickAnswerSessionEndedAt }
+      : {}),
     ...(assessment ? { assessment } : {}),
   };
 }
@@ -194,7 +227,13 @@ export async function expirePatientRemoteCommand(
   db: Firestore,
   command: PatientRemoteCommandDoc,
 ): Promise<void> {
-  await respondToPatientRemoteCommand(db, command, 'expired');
+  const now = Date.now();
+  await updateDoc(patientRemoteCommandDocRef(db, command.patientId), {
+    status: 'expired',
+    acknowledgedAt: now,
+    // Closing the session here lets the next prompt replace this document.
+    ...(command.quickAnswerSessionId ? { quickAnswerSessionEndedAt: now } : {}),
+  });
 }
 
 export function patientRemoteCommandLabel(type: PatientRemoteCommandType): string {
@@ -355,9 +394,26 @@ export async function sendPatientRemoteCommand(
     requestedByUid: string;
     requestedByName: string;
     requestedByRole?: string;
+    quickAnswerQuestion?: string;
+    quickAnswerBlocks?: QuickAnswerBlock[];
+    quickAnswerSessionId?: string;
   },
 ): Promise<PatientRemoteCommandDoc> {
   const now = Date.now();
+  const question = params.quickAnswerQuestion?.trim().slice(0, 160) ?? '';
+  const block = params.quickAnswerBlocks?.find(
+    (item): item is QuickAnswerBlock =>
+      item === 'yesNo' || item === 'scale' || item === 'mood' || item === 'typed',
+  );
+  const sessionId = params.quickAnswerSessionId?.trim().slice(0, 40) ?? '';
+  const ask =
+    params.type === 'open_quick_answers' && question.length >= 2 && block
+      ? {
+          quickAnswerQuestion: question,
+          quickAnswerBlocks: [block],
+          ...(sessionId.length >= 8 ? { quickAnswerSessionId: sessionId } : {}),
+        }
+      : {};
   const docBody: PatientRemoteCommandDoc = {
     patientId: params.patientId,
     commandId: newPatientRemoteCommandId(),
@@ -368,6 +424,7 @@ export async function sendPatientRemoteCommand(
     requestedByUid: params.requestedByUid,
     requestedByName: params.requestedByName.trim() || 'Care team',
     requestedByRole: params.requestedByRole,
+    ...ask,
   };
   await setDoc(patientRemoteCommandDocRef(db, params.patientId), docBody);
   return docBody;
@@ -381,6 +438,22 @@ export async function respondToPatientRemoteCommand(
   await updateDoc(patientRemoteCommandDocRef(db, command.patientId), {
     status: response,
     acknowledgedAt: Date.now(),
+  });
+}
+
+/** Tell the tablet a Circle question session is over so it can clear those answers. */
+export async function markPatientQuickAnswerSessionEnded(
+  db: Firestore,
+  patientId: string,
+  sessionId: string,
+): Promise<void> {
+  const ref = patientRemoteCommandDocRef(db, patientId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || data.quickAnswerSessionId !== sessionId) return;
+    if (typeof data.quickAnswerSessionEndedAt === 'number') return;
+    tx.update(ref, { quickAnswerSessionEndedAt: Date.now() });
   });
 }
 

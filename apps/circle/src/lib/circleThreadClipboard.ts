@@ -6,7 +6,15 @@ type CircleThreadPostClipboardInput = {
   text: string;
   authorName: string;
   createdAt: number;
-  postKind?: 'discussion' | 'announcement' | 'visit_capture' | 'drop_in' | 'appointment_invite' | 'poll';
+  postKind?:
+    | 'discussion'
+    | 'announcement'
+    | 'visit_capture'
+    | 'doctor_visit'
+    | 'question_session'
+    | 'drop_in'
+    | 'appointment_invite'
+    | 'poll';
 };
 
 function formatCircleThreadPostPlain(post: CircleThreadPostClipboardInput): string {

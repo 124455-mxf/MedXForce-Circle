@@ -5,6 +5,7 @@ import {
   isCirclePollClosed,
   isCircleThreadPostHiddenForUser,
   isDoctorVisitThreadPost,
+  isQuestionSessionThreadPost,
   isDropInThreadPost,
   isPollThreadPost,
   isVisitCaptureThreadPost,
@@ -56,6 +57,7 @@ export function partitionCirclePostInboxViews(views: readonly CirclePostInboxVie
 
 export function circlePostCategory(post: CircleMemberThreadPost): CirclePostCategory {
   if (isDoctorVisitThreadPost(post)) return 'visit_captures';
+  if (isQuestionSessionThreadPost(post)) return 'visit_captures';
   if (isDropInThreadPost(post)) return 'drop_ins';
   if (isVisitCaptureThreadPost(post)) return 'visit_captures';
   if (isAnnouncementThreadPost(post)) return 'announcements';

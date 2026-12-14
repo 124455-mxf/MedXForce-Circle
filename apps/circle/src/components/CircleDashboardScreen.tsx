@@ -668,6 +668,7 @@ function LivePatientWidget({
   dropInActive = false,
   dropInChatOpen = false,
   dropInFeatureEnabled = true,
+  promptsLockedHint,
   t,
 }: {
   onlineDurationLabel: string;
@@ -691,6 +692,7 @@ function LivePatientWidget({
   dropInActive?: boolean;
   dropInChatOpen?: boolean;
   dropInFeatureEnabled?: boolean;
+  promptsLockedHint?: string;
   t: ReturnType<typeof useCircleT>;
 }) {
   const showResumeDropIn = dropInActive && !dropInChatOpen && !!onResumeDropIn;
@@ -828,15 +830,22 @@ function LivePatientWidget({
             </button>
             {promptsExpanded ? (
               <div className="mt-2.5 grid grid-cols-2 gap-2 min-w-0">
+                {promptsLockedHint ? (
+                  <p className="col-span-2 px-1 text-xs text-slate-500 leading-snug">{promptsLockedHint}</p>
+                ) : null}
                 <LiveRemotePromptChip
                   label={t('dashboard.checkIn')}
                   icon={Calendar}
                   onClick={onPromptCheckIn}
+                  disabled={!!promptsLockedHint}
+                  disabledHint={promptsLockedHint}
                 />
                 <LiveRemotePromptChip
                   label={t('dashboard.quickAnswers')}
                   icon={ClipboardList}
                   onClick={onPromptQuickAnswers}
+                  disabled={!!promptsLockedHint}
+                  disabledHint={promptsLockedHint}
                 />
                 {onDropIn ? (
                   <LiveRemotePromptChip
@@ -857,6 +866,8 @@ function LivePatientWidget({
                   label={t('dashboard.doctorVisit')}
                   icon={Mic}
                   onClick={onPromptDoctorVisit}
+                  disabled={!!promptsLockedHint}
+                  disabledHint={promptsLockedHint}
                 />
                 {onShowDoctorCode ? (
                   <div className="col-span-2">
@@ -1240,6 +1251,7 @@ export function CircleDashboardScreen({
 
   const [confirmCommandType, setConfirmCommandType] =
     useState<PatientRemoteCommandType | null>(null);
+  const [quickAnswersStep, setQuickAnswersStep] = useState<'choose' | 'static' | 'ask'>('choose');
   const [sentCommandThisOpen, setSentCommandThisOpen] = useState(false);
   const [doctorCodeNotice, setDoctorCodeNotice] = useState<string | null>(null);
   const doctorCodeNoticeTimerRef = useRef<number | null>(null);
@@ -1290,9 +1302,15 @@ export function CircleDashboardScreen({
 
   useEffect(() => {
     if (!sentCommandThisOpen || remoteCommandAwaiting.awaitingPatientResponse) return;
+    if (remoteCommandAwaiting.questionSession) return;
     setConfirmCommandType(null);
     setSentCommandThisOpen(false);
-  }, [remoteCommandAwaiting.awaitingPatientResponse, sentCommandThisOpen]);
+    setQuickAnswersStep('choose');
+  }, [
+    remoteCommandAwaiting.awaitingPatientResponse,
+    remoteCommandAwaiting.questionSession,
+    sentCommandThisOpen,
+  ]);
 
   useEffect(() => {
     if (!patientPresence.online) return;
@@ -2167,17 +2185,52 @@ export function CircleDashboardScreen({
     }
   };
 
+  const handleSendQuickAnswerQuestion = async (
+    question: string,
+    block: 'yesNo' | 'scale' | 'mood' | 'typed',
+  ) => {
+    if (!canSendPatientRemoteCommands(patient.role)) return;
+    try {
+      await remoteCommandAwaiting.sendRemoteCommand({
+        type: 'open_quick_answers',
+        requestedByName: user.displayName || user.email || 'Care team',
+        requestedByRole: normalizeMemberRole(patient.role),
+        quickAnswerQuestion: question,
+        quickAnswerBlocks: [block],
+      });
+      setSentCommandThisOpen(true);
+    } catch {
+      /* error surfaced on modal */
+    }
+  };
+
   const handleCloseRemoteCommandModal = () => {
-    if (remoteCommandAwaiting.busy && !remoteCommandAwaiting.awaitingPatientResponse) return;
-    if (remoteCommandAwaiting.awaitingPatientResponse) {
-      void remoteCommandAwaiting.cancelPendingCommand().finally(() => {
+    const session = remoteCommandAwaiting.questionSession;
+    if (remoteCommandAwaiting.busy && !remoteCommandAwaiting.awaitingPatientResponse && !session) return;
+    if (remoteCommandAwaiting.awaitingPatientResponse && (!session || session.awaitingFirstAccept)) {
+      void remoteCommandAwaiting.cancelPendingCommand().then(() => {
+        remoteCommandAwaiting.clearQuestionSession();
         setConfirmCommandType(null);
         setSentCommandThisOpen(false);
-      });
+        setQuickAnswersStep('choose');
+      }).catch(() => undefined);
       return;
     }
+    if (session && session.phase !== 'summary') {
+      if (remoteCommandAwaiting.awaitingPatientResponse) {
+        void remoteCommandAwaiting.cancelPendingCommand()
+          .then(() => remoteCommandAwaiting.endQuestionSession())
+          .catch(() => undefined);
+        return;
+      }
+      remoteCommandAwaiting.endQuestionSession();
+      return;
+    }
+    if (session) remoteCommandAwaiting.clearQuestionSession();
+    else remoteCommandAwaiting.releaseQuickAnswerWatch();
     setConfirmCommandType(null);
     setSentCommandThisOpen(false);
+    setQuickAnswersStep('choose');
   };
 
   return (
@@ -2239,6 +2292,14 @@ export function CircleDashboardScreen({
         awaiting={remoteCommandAwaiting.awaitingPatientResponse}
         secondsRemaining={remoteCommandAwaiting.responseSecondsRemaining}
         error={remoteCommandAwaiting.error}
+        quickAnswersStep={quickAnswersStep}
+        onQuickAnswersStep={setQuickAnswersStep}
+        onSendQuestion={(question, block) => void handleSendQuickAnswerQuestion(question, block)}
+        questionSession={remoteCommandAwaiting.questionSession}
+        sessionBusyName={remoteCommandAwaiting.questionSessionHeldByName}
+        onEndQuestionSession={remoteCommandAwaiting.endQuestionSession}
+        onTouchQuestionSession={remoteCommandAwaiting.touchQuestionSession}
+        pendingQuestion={remoteCommandAwaiting.pendingQuestion}
       />
 
       <div className="space-y-5">
@@ -2261,15 +2322,19 @@ export function CircleDashboardScreen({
                 compact={memberRole === 'family' || memberRole === 'friend'}
                 t={t}
                 onPromptCheckIn={() => {
+                  remoteCommandAwaiting.clearCommandError();
                   setSentCommandThisOpen(false);
                   setConfirmCommandType('open_daily_check_in');
                 }}
                 onPromptDoctorVisit={() => {
+                  remoteCommandAwaiting.clearCommandError();
                   setSentCommandThisOpen(false);
                   setConfirmCommandType('open_doctor_visit');
                 }}
                 onPromptQuickAnswers={() => {
+                  remoteCommandAwaiting.clearCommandError();
                   setSentCommandThisOpen(false);
+                  setQuickAnswersStep('choose');
                   setConfirmCommandType('open_quick_answers');
                 }}
                 onShowDoctorCode={
@@ -2287,6 +2352,15 @@ export function CircleDashboardScreen({
                 doctorCodeNotice={doctorCodeNotice}
                 onDropIn={onRequestDropIn}
                 dropInFeatureEnabled={dropInFeatureEnabled}
+                promptsLockedHint={
+                  remoteCommandAwaiting.questionSessionHeldByName != null
+                    ? t('dashboard.questionSessionBusy', {
+                        name:
+                          remoteCommandAwaiting.questionSessionHeldByName ||
+                          t('dashboard.questionSessionBusySomeone'),
+                      })
+                    : undefined
+                }
                 onResumeDropIn={onResumeDropIn}
                 dropInActive={dropInActive}
                 dropInChatOpen={dropInChatOpen}
