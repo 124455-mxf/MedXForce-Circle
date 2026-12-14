@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDictation } from '../hooks/useDictation';
 import { createPortal } from 'react-dom';
 import { Calendar, ClipboardList, Loader2, Mic, Radio, X } from 'lucide-react';
 import type { PatientRemoteCommandType, QuickAnswerBlock } from '@medxforce/shared';
@@ -66,13 +67,28 @@ export function CirclePatientCommandConfirmModal({
   const { language } = useCircleI18nContext();
   const [draft, setDraft] = useState('');
   const [block, setBlock] = useState<QuickAnswerBlock | null>(null);
+  const [answerTypeMissing, setAnswerTypeMissing] = useState(false);
+  const [questionMissing, setQuestionMissing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { isRecording, micError, setMicError, toggleRecording, stopRecording } = useDictation();
   const showSession = !!questionSession && !questionSession.awaitingFirstAccept;
+  const composingQuestion =
+    type === 'open_quick_answers' &&
+    !awaiting &&
+    (showSession ? questionSession?.phase === 'answer' : quickAnswersStep === 'ask');
+
+  useEffect(() => () => stopRecording(), [stopRecording]);
+
+  useEffect(() => {
+    if (!open || !composingQuestion) stopRecording();
+  }, [open, composingQuestion, stopRecording]);
 
   useEffect(() => {
     if (!showSession || questionSession?.phase !== 'answer') return;
     setDraft('');
     setBlock(questionSession.block);
+    setAnswerTypeMissing(false);
+    setQuestionMissing(false);
     setCopied(false);
   }, [showSession, questionSession?.phase, questionSession?.items.length, questionSession?.block]);
 
@@ -91,7 +107,51 @@ export function CirclePatientCommandConfirmModal({
     type === 'open_quick_answers' && !awaiting && !showSession && quickAnswersStep === 'choose';
   const askingQuestion =
     type === 'open_quick_answers' && !awaiting && !showSession && quickAnswersStep === 'ask';
-  const questionReady = draft.trim().length >= 2 && block != null;
+  const questionText = draft.trim();
+  const questionTextReady = questionText.length >= 2;
+  const applyDraft = (next: string) => {
+    const clipped = next.slice(0, 160);
+    setDraft(clipped);
+    if (clipped.trim().length >= 2) setQuestionMissing(false);
+    if (showSession && questionSession?.phase === 'answer') onTouchQuestionSession?.();
+  };
+  const chooseBlock = (item: QuickAnswerBlock) => {
+    setBlock(item);
+    setAnswerTypeMissing(false);
+    if (showSession && questionSession?.phase === 'answer') onTouchQuestionSession?.();
+  };
+  const sendDraft = () => {
+    const missingText = !questionTextReady;
+    const missingType = block == null;
+    setQuestionMissing(missingText);
+    setAnswerTypeMissing(missingType);
+    if (missingText || missingType || block == null) return;
+    stopRecording();
+    onSendQuestion?.(questionText, block);
+  };
+  const questionFieldClass = questionMissing
+    ? 'w-full rounded-2xl border border-red-400 bg-red-50 px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-red-500/20'
+    : 'w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20';
+  const answerTypeClass = (item: QuickAnswerBlock) => {
+    const shape =
+      item === 'mood'
+        ? 'text-base tracking-wide'
+        : item === 'typed'
+          ? 'font-serif text-base tracking-tight'
+          : 'text-sm';
+    if (block === item) {
+      return `rounded-full border border-blue-600 bg-blue-50 px-3.5 py-1.5 font-semibold text-blue-800 ${shape}`;
+    }
+    if (answerTypeMissing) {
+      return `rounded-full border border-red-400 bg-red-50 px-3.5 py-1.5 text-red-700 ${shape}`;
+    }
+    return `rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-slate-900 ${shape}`;
+  };
+  const answerTypeFace = (item: QuickAnswerBlock) => {
+    if (item === 'mood') return '😊 😐 ☹️';
+    if (item === 'typed') return 'Aa';
+    return blockLabel(item);
+  };
   const blockLabel = (item: QuickAnswerBlock) => {
     if (item === 'yesNo') return t('remotePromptsModal.quickAnswersYesNo');
     if (item === 'scale') return t('remotePromptsModal.quickAnswersScale');
@@ -242,6 +302,9 @@ export function CirclePatientCommandConfirmModal({
               onClick={() => {
                 setDraft('');
                 setBlock(null);
+                setAnswerTypeMissing(false);
+                setQuestionMissing(false);
+                stopRecording();
                 onQuickAnswersStep?.('ask');
               }}
               className="w-full text-left rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3 hover:bg-slate-200"
@@ -258,37 +321,55 @@ export function CirclePatientCommandConfirmModal({
 
         {askingQuestion ? (
           <div className="space-y-3">
-            <label className="block space-y-1.5">
-              <span className="text-sm font-semibold text-slate-700">
-                {t('remotePromptsModal.quickAnswersQuestionLabel')}
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-sm font-semibold ${questionMissing ? 'text-red-700' : 'text-slate-700'}`}>
+                  {t('remotePromptsModal.quickAnswersQuestionLabel')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicError(null);
+                    void toggleRecording(() => draft, applyDraft);
+                  }}
+                  className={
+                    isRecording
+                      ? 'inline-flex items-center gap-1 text-sm font-semibold text-blue-600'
+                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800'
+                  }
+                  aria-pressed={isRecording}
+                >
+                  <Mic size={16} aria-hidden />
+                  {isRecording
+                    ? t('remotePromptsModal.quickAnswersListening')
+                    : t('remotePromptsModal.quickAnswersDictate')}
+                </button>
+              </div>
               <textarea
                 value={draft}
                 maxLength={160}
                 rows={3}
                 placeholder={t('remotePromptsModal.quickAnswersQuestionPlaceholder')}
-                onChange={(event) => setDraft(event.target.value)}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={(event) => applyDraft(event.target.value)}
+                className={questionFieldClass}
               />
-            </label>
+              {micError ? <p className="text-xs text-red-600">{micError}</p> : null}
+            </div>
             <div className="space-y-1.5">
-              <p className="text-sm font-semibold text-slate-700">
+              <p className={`text-sm font-semibold ${answerTypeMissing ? 'text-red-700' : 'text-slate-700'}`}>
                 {t('remotePromptsModal.quickAnswersAnswerType')}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {ANSWER_BLOCKS.map((item) => (
                   <button
                     key={item}
                     type="button"
                     aria-pressed={block === item}
-                    onClick={() => setBlock(item)}
-                    className={
-                      block === item
-                        ? 'rounded-2xl border border-blue-600 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800'
-                        : 'rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:border-blue-300'
-                    }
+                    aria-label={blockLabel(item)}
+                    onClick={() => chooseBlock(item)}
+                    className={answerTypeClass(item)}
                   >
-                    {blockLabel(item)}
+                    {answerTypeFace(item)}
                   </button>
                 ))}
               </div>
@@ -301,39 +382,58 @@ export function CirclePatientCommandConfirmModal({
             <p className="text-sm font-semibold text-slate-800">
               {t('remotePromptsModal.quickAnswersFollowUp')}
             </p>
-            <label className="block">
-              <span className="sr-only">{t('remotePromptsModal.quickAnswersQuestionLabel')}</span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-sm font-semibold ${questionMissing ? 'text-red-700' : 'text-slate-700'}`}>
+                  {t('remotePromptsModal.quickAnswersQuestionLabel')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicError(null);
+                    void toggleRecording(() => draft, applyDraft);
+                  }}
+                  className={
+                    isRecording
+                      ? 'inline-flex items-center gap-1 text-sm font-semibold text-blue-600'
+                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800'
+                  }
+                  aria-pressed={isRecording}
+                >
+                  <Mic size={16} aria-hidden />
+                  {isRecording
+                    ? t('remotePromptsModal.quickAnswersListening')
+                    : t('remotePromptsModal.quickAnswersDictate')}
+                </button>
+              </div>
               <textarea
                 value={draft}
                 maxLength={160}
                 rows={3}
                 placeholder={t('remotePromptsModal.quickAnswersQuestionPlaceholder')}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  onTouchQuestionSession?.();
-                }}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={(event) => applyDraft(event.target.value)}
+                className={questionFieldClass}
               />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {ANSWER_BLOCKS.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={block === item}
-                  onClick={() => {
-                    setBlock(item);
-                    onTouchQuestionSession?.();
-                  }}
-                  className={
-                    block === item
-                      ? 'rounded-2xl border border-blue-600 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800'
-                      : 'rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:border-blue-300'
-                  }
-                >
-                  {blockLabel(item)}
-                </button>
-              ))}
+              {micError ? <p className="text-xs text-red-600">{micError}</p> : null}
+            </div>
+            <div className="space-y-1.5">
+              <p className={`text-sm font-semibold ${answerTypeMissing ? 'text-red-700' : 'text-slate-700'}`}>
+                {t('remotePromptsModal.quickAnswersAnswerType')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ANSWER_BLOCKS.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={block === item}
+                    aria-label={blockLabel(item)}
+                    onClick={() => chooseBlock(item)}
+                    className={answerTypeClass(item)}
+                  >
+                    {answerTypeFace(item)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : null}
@@ -392,7 +492,7 @@ export function CirclePatientCommandConfirmModal({
             </button>
           </div>
         ) : showSession && questionSession?.phase === 'answer' ? (
-          <div className="flex gap-3 pt-1">
+          <div className="flex gap-3 border-t border-slate-200 pt-4">
             <button
               type="button"
               onClick={onEndQuestionSession}
@@ -403,11 +503,8 @@ export function CirclePatientCommandConfirmModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (!questionReady || !block) return;
-                onSendQuestion?.(draft.trim(), block);
-              }}
-              disabled={sending || !questionReady}
+              onClick={sendDraft}
+              disabled={sending}
               className="flex-1 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {sending ? <Loader2 size={18} className="animate-spin" /> : null}
@@ -437,7 +534,7 @@ export function CirclePatientCommandConfirmModal({
             </button>
           </div>
         ) : choosingQuickAnswers ? null : (
-          <div className="flex gap-3 pt-1">
+          <div className={askingQuestion ? 'flex gap-3 border-t border-slate-200 pt-4' : 'flex gap-3 pt-1'}>
             <button
               type="button"
               onClick={() => {
@@ -458,13 +555,12 @@ export function CirclePatientCommandConfirmModal({
               type="button"
               onClick={() => {
                 if (askingQuestion) {
-                  if (!questionReady || !block) return;
-                  onSendQuestion?.(draft.trim(), block);
+                  sendDraft();
                   return;
                 }
                 onConfirm();
               }}
-              disabled={sending || (askingQuestion && !questionReady)}
+              disabled={sending}
               className="flex-1 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {sending ? <Loader2 size={18} className="animate-spin" /> : null}
