@@ -5,6 +5,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
   Bell,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Calendar,
@@ -122,6 +123,7 @@ export function CircleProfileDrawer({
     | 'addPatient'
   >('account');
   const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleteSectionOpen, setDeleteSectionOpen] = useState(false);
   const [deleteContributions, setDeleteContributions] = useState(false);
   const [confirmDeleteShared, setConfirmDeleteShared] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -187,6 +189,11 @@ export function CircleProfileDrawer({
           connectedPatientNames,
         )
       : '';
+  useEffect(() => {
+    if (!open) setDeleteSectionOpen(false);
+    else if (profile?.accountDeletion?.eraseAt) setDeleteSectionOpen(true);
+  }, [open, profile?.accountDeletion?.eraseAt]);
+
   const scheduledEraseAt = profile?.accountDeletion?.eraseAt;
   const scheduledDeletionDate = scheduledEraseAt
     ? new Date(scheduledEraseAt).toLocaleDateString(undefined, {
@@ -692,7 +699,7 @@ export function CircleProfileDrawer({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 min-h-0 overflow-y-auto p-2">
           <button
             type="button"
             onClick={() => setDrawerView('myContact')}
@@ -769,9 +776,7 @@ export function CircleProfileDrawer({
             </div>
             <ChevronRight size={16} className="text-slate-300" />
           </a>
-        </div>
-
-        <div className="p-4 border-t border-slate-100">
+          <div className="mt-2 mx-2 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={() => {
@@ -784,7 +789,20 @@ export function CircleProfileDrawer({
             {t('drawer.signOut')}
           </button>
           <div className="mt-3 border-t border-slate-100 pt-3 space-y-2">
-            {scheduledDeletionDate ? (
+            <button
+              type="button"
+              aria-expanded={deleteSectionOpen}
+              onClick={() => setDeleteSectionOpen((open) => !open)}
+              className="w-full flex items-center justify-between gap-2 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800"
+            >
+              <span>{t('drawer.deleteAccount')}</span>
+              <ChevronDown
+                size={16}
+                className={cn('shrink-0 text-slate-400 transition-transform', deleteSectionOpen && 'rotate-180')}
+                aria-hidden
+              />
+            </button>
+            {deleteSectionOpen && scheduledDeletionDate ? (
               <>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   {t('drawer.scheduledDeletion', { date: scheduledDeletionDate })}
@@ -814,7 +832,7 @@ export function CircleProfileDrawer({
                   <p className="text-xs text-red-600">{deleteAccountError}</p>
                 ) : null}
               </>
-            ) : (
+            ) : deleteSectionOpen ? (
               <>
                 <button
                   type="button"
@@ -831,7 +849,8 @@ export function CircleProfileDrawer({
                 <p className="text-xs text-slate-500 leading-relaxed">{t('drawer.deleteAccountDesc')}</p>
                 <p className="text-xs text-slate-500 leading-relaxed">{t('drawer.healthConsentSettingsNote')}</p>
               </>
-            )}
+            ) : null}
+          </div>
           </div>
         </div>
         </>
