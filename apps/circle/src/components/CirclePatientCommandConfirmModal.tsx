@@ -66,6 +66,7 @@ export function CirclePatientCommandConfirmModal({
   const t = useCircleT();
   const { language } = useCircleI18nContext();
   const [draft, setDraft] = useState('');
+  const [originalOpen, setOriginalOpen] = useState<Record<number, boolean>>({});
   const [block, setBlock] = useState<QuickAnswerBlock | null>(null);
   const [answerTypeMissing, setAnswerTypeMissing] = useState(false);
   const [questionMissing, setQuestionMissing] = useState(false);
@@ -270,6 +271,24 @@ export function CirclePatientCommandConfirmModal({
                     <p className="text-base font-semibold text-slate-900 mt-0.5 whitespace-pre-wrap">
                       {item.answer || t('remotePromptsModal.quickAnswersNoAnswer')}
                     </p>
+                    {item.answerOriginal ? (
+                      <>
+                        <button
+                          type="button"
+                          className="mt-1 text-xs font-semibold text-blue-700"
+                          onClick={() =>
+                            setOriginalOpen((current) => ({ ...current, [index]: !current[index] }))
+                          }
+                        >
+                          {originalOpen[index]
+                            ? t('messages.hideOriginal')
+                            : t('messages.showOriginal')}
+                        </button>
+                        {originalOpen[index] ? (
+                          <p className="mt-1 text-sm text-slate-500 whitespace-pre-wrap">{item.answerOriginal}</p>
+                        ) : null}
+                      </>
+                    ) : null}
                   </div>
                 );
               })}

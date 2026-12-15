@@ -20,9 +20,13 @@ export const CIRCLE_THREAD_POST_DELETE_WINDOW_MS = 30 * 60 * 1000;
 export type CircleMemberThreadKind = 'open' | 'restricted';
 
 export type DoctorVisitCircleLine = {
-  /** Question text, `check_in`, or an assessment id. */
+  /** Question text, `check_in`, or an assessment id. Doctor’s wording. */
   title: string;
   answer: string;
+  /** Question as the tablet showed it, when that differs. */
+  patientTitle?: string;
+  /** Answer as the patient gave it, when that differs. */
+  patientAnswer?: string;
 };
 
 export type DoctorVisitCircleNote = {
@@ -30,6 +34,10 @@ export type DoctorVisitCircleNote = {
   connectedAt: number;
   endedAt: number;
   lines: DoctorVisitCircleLine[];
+  /** Language the doctor picked. */
+  doctorLanguage?: 'English' | 'German' | 'Spanish' | 'Polish';
+  /** Patient app language. */
+  patientLanguage?: 'English' | 'German' | 'Spanish' | 'Polish';
 };
 
 export function isDoctorVisitThreadPost(post: { postKind?: string }): boolean {
@@ -39,6 +47,8 @@ export function isDoctorVisitThreadPost(post: { postKind?: string }): boolean {
 export type QuestionSessionCircleLine = {
   question: string;
   answer: string;
+  /** The patient’s typed words, when `answer` was translated for the person who asked. */
+  originalAnswer?: string;
 };
 
 export type QuestionSessionCircleNote = {
@@ -436,11 +446,19 @@ function parseQuestionSessionCircleNote(raw: unknown): QuestionSessionCircleNote
   const lines = Array.isArray(note.lines)
     ? note.lines.slice(0, 20).flatMap((item) => {
         if (!item || typeof item !== 'object') return [];
-        const line = item as { question?: unknown; answer?: unknown };
+        const line = item as { question?: unknown; answer?: unknown; originalAnswer?: unknown };
         const question = typeof line.question === 'string' ? line.question.trim().slice(0, 160) : '';
         const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
+        const originalAnswer =
+          typeof line.originalAnswer === 'string' ? line.originalAnswer.trim().slice(0, 500) : '';
         if (!question) return [];
-        return [{ question, answer }];
+        return [
+          {
+            question,
+            answer,
+            ...(originalAnswer && originalAnswer !== answer ? { originalAnswer } : {}),
+          },
+        ];
       })
     : [];
   if (!lines.length) return undefined;
@@ -449,22 +467,52 @@ function parseQuestionSessionCircleNote(raw: unknown): QuestionSessionCircleNote
 
 function parseDoctorVisitCircleNote(raw: unknown): DoctorVisitCircleNote | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
-  const note = raw as { doctorName?: unknown; connectedAt?: unknown; endedAt?: unknown; lines?: unknown };
+  const note = raw as {
+    doctorName?: unknown;
+    connectedAt?: unknown;
+    endedAt?: unknown;
+    lines?: unknown;
+    doctorLanguage?: unknown;
+    patientLanguage?: unknown;
+  };
   const doctorName = typeof note.doctorName === 'string' ? note.doctorName.trim().slice(0, 80) : '';
   const connectedAt = Number(note.connectedAt);
   const endedAt = Number(note.endedAt);
   if (!doctorName || !Number.isFinite(connectedAt) || !Number.isFinite(endedAt)) return undefined;
+  const language = (value: unknown) =>
+    value === 'German' || value === 'Spanish' || value === 'Polish' || value === 'English' ? value : undefined;
   const lines = Array.isArray(note.lines)
     ? note.lines.slice(0, 40).flatMap((item) => {
         if (!item || typeof item !== 'object') return [];
-        const line = item as { title?: unknown; answer?: unknown };
+        const line = item as {
+          title?: unknown;
+          answer?: unknown;
+          patientTitle?: unknown;
+          patientAnswer?: unknown;
+        };
         const title = typeof line.title === 'string' ? line.title.trim().slice(0, 200) : '';
         const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
+        const patientTitle = typeof line.patientTitle === 'string' ? line.patientTitle.trim().slice(0, 200) : '';
+        const patientAnswer = typeof line.patientAnswer === 'string' ? line.patientAnswer.trim().slice(0, 500) : '';
         if (!title && !answer) return [];
-        return [{ title, answer }];
+        return [
+          {
+            title,
+            answer,
+            ...(patientTitle && patientTitle !== title ? { patientTitle } : {}),
+            ...(patientAnswer && patientAnswer !== answer ? { patientAnswer } : {}),
+          },
+        ];
       })
     : [];
-  return { doctorName, connectedAt, endedAt, lines };
+  return {
+    doctorName,
+    connectedAt,
+    endedAt,
+    lines,
+    ...(language(note.doctorLanguage) ? { doctorLanguage: language(note.doctorLanguage) } : {}),
+    ...(language(note.patientLanguage) ? { patientLanguage: language(note.patientLanguage) } : {}),
+  };
 }
 
 function parsePollDescription(raw: unknown): string | undefined {

@@ -38,6 +38,7 @@ export const circleScreenEnglish = {
   doctorVisitSeconds: '{{count}} sec',
   doctorVisitMinutesSeconds: '{{count}} min {{seconds}} sec',
   visitMetaDoctor: 'Doctor',
+  visitMetaDoctorLanguage: 'Doctor language',
   visitMetaAskedBy: 'Asked by',
   visitMetaDate: 'Date',
   visitMetaTime: 'Time',
@@ -321,7 +322,7 @@ export const circleScreenGerman = {
   tabDiscussion: 'Diskussion',
   tabAnnouncement: 'Ankündigung',
   tabCareTransition: 'Aufgaben',
-  tabDropIns: 'Drop-ins',
+  tabDropIns: 'Spontangespräche',
   tabVisitCaptures: 'Meetings & Visiten',
   doctorVisitHeading: 'Arztbesuch',
   questionSessionHeading: 'Fragen',
@@ -332,6 +333,7 @@ export const circleScreenGerman = {
   doctorVisitSeconds: '{{count}} Sek.',
   doctorVisitMinutesSeconds: '{{count}} Min. {{seconds}} Sek.',
   visitMetaDoctor: 'Arzt',
+  visitMetaDoctorLanguage: 'Sprache des Arztes',
   visitMetaAskedBy: 'Gefragt von',
   visitMetaDate: 'Datum',
   visitMetaTime: 'Uhrzeit',
@@ -443,7 +445,7 @@ export const circleScreenGerman = {
     'Einweg-Updates von Vertretern und Betreuenden. Zum Kommentieren eine Diskussion starten.',
   inboxSubtitleCareTransition:
     'Bitten Sie hier um alltägliche Hilfe. Die Übergangscheckliste erscheint darunter, wenn ein Paket aktiv ist.',
-  inboxSubtitleDropIns: 'Tippen Sie auf ein Drop-in für das vollständige Transkript.',
+  inboxSubtitleDropIns: 'Tippen Sie auf ein Gespräch für das vollständige Transkript.',
   inboxSubtitleVisitCaptures:
     'Tippen Sie auf ein Meeting oder eine Visite, um sie zu lesen.',
   inboxSubtitleAppointments:
@@ -455,7 +457,7 @@ export const circleScreenGerman = {
   inboxListHeadingVisitCaptures: 'Meetings & Visiten',
   inboxListHeadingAppointments: 'Termine',
   inboxListHeadingHidden: 'Archiviert / Gelöscht',
-  inboxListHeadingDropIns: 'Drop-in-Zusammenfassungen',
+  inboxListHeadingDropIns: 'Spontangespräche',
   inboxOlderAnnouncement_one: '{{count}} ältere Ankündigung',
   inboxOlderAnnouncement_other: '{{count}} ältere Ankündigungen',
   inboxOlderClosedPoll_one: '{{count}} ältere geschlossene Umfrage',
@@ -469,7 +471,7 @@ export const circleScreenGerman = {
   inboxEmptyAnnouncementReadOnly:
     'Vertreter und Betreuende posten hier Ankündigungen. Für Feedback starten Sie eine Diskussion.',
   inboxEmptyCareTransition: 'Gerade keine offenen Aufgaben zur Übergangsbereitschaft.',
-  inboxEmptyDropIns: 'Noch keine Drop-ins.',
+  inboxEmptyDropIns: 'Noch keine Spontangespräche.',
   inboxEmptyVisitCaptures: 'Noch keine Meetings oder Visiten.',
   inboxEmptyAppointments: 'Noch keine Termineinladungen.',
   folderActionDropInStartHint:
@@ -477,7 +479,7 @@ export const circleScreenGerman = {
   folderActionDropInResumeHint: 'Setzen Sie das Gespräch mit dem Patienten fort.',
   folderActionDropInOfflineTitle: 'Patient ist offline',
   folderActionDropInOfflineHint:
-    'Drop-ins erfordern, dass der Patient online am Tablet ist.',
+    'Spontangespräche erfordern, dass der Patient online am Tablet ist.',
   folderActionDropInDndTitle: 'Patient ist im Nicht-stören-Modus',
   folderActionDropInDndHint: 'Versuchen Sie es erneut, wenn der Patient verfügbar ist.',
   folderActionRecordVisit: 'Meeting aufnehmen',
@@ -624,7 +626,7 @@ export const circleScreenSpanish = {
   tabDiscussion: 'Discusión',
   tabAnnouncement: 'Anuncio',
   tabCareTransition: 'Tareas',
-  tabDropIns: 'Drop-ins',
+  tabDropIns: 'Charlas',
   tabVisitCaptures: 'Reuniones y visitas',
   doctorVisitHeading: 'Visita médica',
   questionSessionHeading: 'Preguntas',
@@ -635,6 +637,7 @@ export const circleScreenSpanish = {
   doctorVisitSeconds: '{{count}} s',
   doctorVisitMinutesSeconds: '{{count}} min {{seconds}} s',
   visitMetaDoctor: 'Médico',
+  visitMetaDoctorLanguage: 'Idioma del médico',
   visitMetaAskedBy: 'Preguntó',
   visitMetaDate: 'Fecha',
   visitMetaTime: 'Hora',
@@ -746,7 +749,7 @@ export const circleScreenSpanish = {
     'Actualizaciones unidireccionales de representantes y cuidadores. Para comentar, inicie una discusión.',
   inboxSubtitleCareTransition:
     'Pida aquí ayuda cotidiana. La lista de transición aparece debajo cuando hay un paquete activo.',
-  inboxSubtitleDropIns: 'Toque un drop-in para leer la transcripción completa.',
+  inboxSubtitleDropIns: 'Toque una charla para leer la transcripción completa.',
   inboxSubtitleVisitCaptures:
     'Toque una reunión o visita para leerla.',
   inboxSubtitleAppointments:
@@ -758,7 +761,7 @@ export const circleScreenSpanish = {
   inboxListHeadingVisitCaptures: 'Reuniones y visitas',
   inboxListHeadingAppointments: 'Citas',
   inboxListHeadingHidden: 'Archivado / Eliminado',
-  inboxListHeadingDropIns: 'Resúmenes de drop-in',
+  inboxListHeadingDropIns: 'Charlas',
   inboxOlderAnnouncement_one: '{{count}} anuncio anterior',
   inboxOlderAnnouncement_other: '{{count}} anuncios anteriores',
   inboxOlderClosedPoll_one: '{{count}} encuesta cerrada anterior',
@@ -772,7 +775,7 @@ export const circleScreenSpanish = {
   inboxEmptyAnnouncementReadOnly:
     'Representantes y cuidadores publican anuncios aquí. Para comentar, inicie una discusión.',
   inboxEmptyCareTransition: 'No hay tareas abiertas de transición de cuidado ahora.',
-  inboxEmptyDropIns: 'Aún no hay drop-ins.',
+  inboxEmptyDropIns: 'Aún no hay charlas.',
   inboxEmptyVisitCaptures: 'Aún no hay reuniones ni visitas.',
   inboxEmptyAppointments: 'Aún no hay invitaciones a citas.',
   folderActionDropInStartHint:
@@ -927,7 +930,7 @@ export const circleScreenPolish = {
   tabDiscussion: 'Dyskusja',
   tabAnnouncement: 'Ogłoszenie',
   tabCareTransition: 'Zadania',
-  tabDropIns: 'Drop-ins',
+  tabDropIns: 'Rozmowy',
   tabVisitCaptures: 'Spotkania i wizyty',
   doctorVisitHeading: 'Wizyta lekarza',
   questionSessionHeading: 'Pytania',
@@ -938,6 +941,7 @@ export const circleScreenPolish = {
   doctorVisitSeconds: '{{count}} s',
   doctorVisitMinutesSeconds: '{{count}} min {{seconds}} s',
   visitMetaDoctor: 'Lekarz',
+  visitMetaDoctorLanguage: 'Język lekarza',
   visitMetaAskedBy: 'Pytał',
   visitMetaDate: 'Data',
   visitMetaTime: 'Godzina',
@@ -1049,7 +1053,7 @@ export const circleScreenPolish = {
     'Jednokierunkowe aktualizacje od pełnomocników i opiekunów. Aby skomentować, rozpocznij dyskusję.',
   inboxSubtitleCareTransition:
     'Poproś tutaj o codzienną pomoc. Lista przejścia pojawia się poniżej, gdy pakiet jest aktywny.',
-  inboxSubtitleDropIns: 'Dotknij drop-inu, aby przeczytać pełną transkrypcję.',
+  inboxSubtitleDropIns: 'Dotknij rozmowy, aby przeczytać pełną transkrypcję.',
   inboxSubtitleVisitCaptures:
     'Dotknij spotkania lub wizyty, aby je przeczytać.',
   inboxSubtitleAppointments:
@@ -1061,7 +1065,7 @@ export const circleScreenPolish = {
   inboxListHeadingVisitCaptures: 'Spotkania i wizyty',
   inboxListHeadingAppointments: 'Wizyty',
   inboxListHeadingHidden: 'Zarchiwizowane / Usunięte',
-  inboxListHeadingDropIns: 'Podsumowania Drop-ins',
+  inboxListHeadingDropIns: 'Rozmowy',
   inboxOlderAnnouncement_one: '{{count}} starsze ogłoszenie',
   inboxOlderAnnouncement_other: '{{count}} starszych ogłoszeń',
   inboxOlderClosedPoll_one: '{{count}} starsza zamknięta ankieta',
@@ -1075,7 +1079,7 @@ export const circleScreenPolish = {
   inboxEmptyAnnouncementReadOnly:
     'Pełnomocnicy i opiekunowie publikują tu ogłoszenia. Aby się wypowiedzieć, rozpocznij dyskusję.',
   inboxEmptyCareTransition: 'Brak otwartych zadań gotowości przejścia.',
-  inboxEmptyDropIns: 'Brak Drop-ins.',
+  inboxEmptyDropIns: 'Brak rozmów.',
   inboxEmptyVisitCaptures: 'Brak spotkań i wizyt.',
   inboxEmptyAppointments: 'Brak zaproszeń na wizyty.',
   folderActionDropInStartHint:
@@ -1083,7 +1087,7 @@ export const circleScreenPolish = {
   folderActionDropInResumeHint: 'Kontynuuj rozmowę z pacjentem.',
   folderActionDropInOfflineTitle: 'Pacjent jest offline',
   folderActionDropInOfflineHint:
-    'Drop-in wymaga, aby pacjent był online na tablecie.',
+    'Rozmowa wymaga, aby pacjent był online na tablecie.',
   folderActionDropInDndTitle: 'Pacjent ma włączony tryb Nie przeszkadzać',
   folderActionDropInDndHint: 'Spróbuj ponownie, gdy pacjent będzie dostępny.',
   folderActionRecordVisit: 'Nagraj spotkanie',

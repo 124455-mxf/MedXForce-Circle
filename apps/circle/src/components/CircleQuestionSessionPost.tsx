@@ -43,9 +43,12 @@ export function CircleQuestionSessionPost({
       />
       <CircleVisitAnswerList
         empty={t('circle.questionSessionNoAnswers')}
+        showOriginalLabel={t('messages.showOriginal')}
+        hideOriginalLabel={t('messages.hideOriginal')}
         lines={note.lines.map((line) => ({
           title: line.question,
           answer: line.answer || t('remotePromptsModal.quickAnswersNoAnswer'),
+          original: line.originalAnswer,
         }))}
       />
     </div>

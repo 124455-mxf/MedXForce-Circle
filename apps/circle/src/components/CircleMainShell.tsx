@@ -482,11 +482,18 @@ export function CircleMainShell({
     [handleTabChange],
   );
 
+  const questionLanguagesRef = useRef({
+    circleLanguage: language,
+    patientLanguage: normalizeCircleUiLanguage('English'),
+  });
+  questionLanguagesRef.current.circleLanguage = language;
+
   const remoteCommand = useCirclePatientRemoteCommand(
     db,
     selectedPatient?.patientId,
     user.uid,
     canReceiveRemoteCommandResponses,
+    questionLanguagesRef,
   );
 
   const caregiverDisplayName =
@@ -506,6 +513,7 @@ export function CircleMainShell({
   const remoteSettingsState = useCircleRemoteSettings(db, selectedPatient, user);
   const { settings: remoteSettings } = remoteSettingsState;
   const patientLanguage = normalizeCircleUiLanguage(remoteSettings?.primaryLanguage);
+  questionLanguagesRef.current.patientLanguage = patientLanguage;
   // Match patient tablet: wait for settings, then follow featuresVisibility.dropIn.
   const patientDropInFeatureEnabled =
     remoteSettings != null && remoteSettings.featuresVisibility?.dropIn !== false;

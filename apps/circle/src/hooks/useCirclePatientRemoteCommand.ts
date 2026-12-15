@@ -17,6 +17,9 @@ import {
   type PatientRemoteCommandType,
   type QuickAnswerBlock,
 } from '@medxforce/shared';
+import { localizeButtonAnswer } from '../lib/buttonAnswerLanguage';
+import type { CircleUiLanguage } from '../lib/circleLanguages';
+import { translateForAppLanguage } from '../lib/circlePatientMessageTranslate';
 import { publishQuestionSessionPost } from '../lib/questionSessionPost';
 
 /** Quiet time after an answer before the question sheet becomes the summary. */
@@ -27,6 +30,8 @@ export type CircleQuestionSessionItemState = 'pending' | 'waiting' | 'answer' | 
 export type CircleQuestionSessionItem = {
   question: string;
   answer: string;
+  /** The patient’s own typed words, when the shown answer was translated. */
+  answerOriginal?: string;
   state: CircleQuestionSessionItemState;
 };
 
@@ -43,6 +48,13 @@ export type CircleQuestionSession = {
 type QuestionSessionItem = CircleQuestionSessionItem & {
   commandId: string;
   block: QuickAnswerBlock;
+  /** A typed answer is still being translated into the Circle language. */
+  answerPending?: boolean;
+};
+
+export type CircleQuestionLanguages = {
+  circleLanguage: CircleUiLanguage;
+  patientLanguage: CircleUiLanguage;
 };
 
 type QuestionSessionState = {
@@ -122,6 +134,7 @@ function shouldNotifySender(
 function applyCommandToSession(
   current: QuestionSessionState | null,
   next: PatientRemoteCommandDoc | null,
+  languages: CircleQuestionLanguages,
 ): QuestionSessionState | null {
   if (!current || !next || current.endedAt != null) return current;
   const index = current.items.findIndex((item) => item.commandId === next.commandId);
@@ -129,10 +142,13 @@ function applyCommandToSession(
   const item = current.items[index];
   let state = item.state;
   let answer = item.answer;
+  let answerOriginal = item.answerOriginal;
+  let answerPending = item.answerPending;
   let endedAt: number | null = current.endedAt;
   let lastActivityAt = current.lastActivityAt;
   if (next.status === 'declined' || next.status === 'expired') {
     state = 'closed';
+    answerPending = false;
     endedAt = Date.now();
   } else if (next.status === 'acknowledged') {
     if (next.quickAnswerReplyAt == null) {
@@ -140,18 +156,38 @@ function applyCommandToSession(
     } else if (next.quickAnswerClosed) {
       state = 'closed';
       answer = '';
+      answerPending = false;
       endedAt = Date.now();
     } else if (item.state !== 'answer') {
       state = 'answer';
-      answer = next.quickAnswerReply ?? '';
+      if (item.answerOriginal) {
+        answer = item.answer;
+        answerPending = false;
+      } else {
+        const reply = (next.quickAnswerReply ?? '').trim();
+        const languagesDiffer = languages.circleLanguage !== languages.patientLanguage;
+        const localized =
+          item.block !== 'typed' && languagesDiffer ? localizeButtonAnswer(reply, languages.circleLanguage) : reply;
+        answer = localized;
+        answerOriginal = localized !== reply ? reply : undefined;
+        answerPending = item.block === 'typed' && languagesDiffer && reply.length > 0;
+      }
       lastActivityAt = Date.now();
     }
   } else if (next.status === 'pending' && item.state !== 'answer') {
     state = 'pending';
   }
-  if (state === item.state && answer === item.answer && endedAt === current.endedAt) return current;
+  if (
+    state === item.state &&
+    answer === item.answer &&
+    answerOriginal === item.answerOriginal &&
+    answerPending === item.answerPending &&
+    endedAt === current.endedAt
+  ) {
+    return current;
+  }
   const items = current.items.slice();
-  items[index] = { ...item, state, answer };
+  items[index] = { ...item, state, answer, answerOriginal, answerPending };
   return { ...current, items, endedAt, lastActivityAt };
 }
 
@@ -161,6 +197,7 @@ export function useCirclePatientRemoteCommand(
   patientId: string | undefined,
   userId: string | undefined,
   enabled: boolean,
+  languagesRef: { current: CircleQuestionLanguages },
 ) {
   const [command, setCommand] = useState<PatientRemoteCommandDoc | null>(null);
   const [notice, setNotice] = useState<CirclePatientRemoteCommandResponseNotice | null>(null);
@@ -174,6 +211,8 @@ export function useCirclePatientRemoteCommand(
   const sessionRef = useRef<QuestionSessionState | null>(null);
   sessionRef.current = session;
   const sessionEndSentRef = useRef<string | null>(null);
+  const translatedAnswersRef = useRef<Set<string>>(new Set());
+  const questionBlocksRef = useRef<Map<string, QuickAnswerBlock>>(new Map());
 
   useEffect(() => {
     if (!session?.endedAt || !db || !patientId) return;
@@ -199,7 +238,43 @@ export function useCirclePatientRemoteCommand(
       const prev = prevCommandRef.current;
       prevCommandRef.current = nextCommand;
       setCommand(nextCommand);
-      setSession((current) => applyCommandToSession(current, nextCommand));
+      const languages = languagesRef.current;
+      setSession((current) => applyCommandToSession(current, nextCommand, languages));
+      const reply = nextCommand?.quickAnswerReply?.trim() ?? '';
+      if (
+        nextCommand &&
+        nextCommand.status === 'acknowledged' &&
+        !nextCommand.quickAnswerClosed &&
+        reply &&
+        languages.circleLanguage !== languages.patientLanguage &&
+        !translatedAnswersRef.current.has(nextCommand.commandId)
+      ) {
+        const commandId = nextCommand.commandId;
+        const block =
+          questionBlocksRef.current.get(commandId) ??
+          sessionRef.current?.items.find((item) => item.commandId === commandId)?.block;
+        if (block === 'typed') {
+          translatedAnswersRef.current.add(commandId);
+          void translateForAppLanguage(reply, languages.patientLanguage, languages.circleLanguage, 500).then(
+            (translated) => {
+              setSession((current) => {
+                if (!current) return current;
+                const index = current.items.findIndex((item) => item.commandId === commandId);
+                if (index < 0) return current;
+                const item = current.items[index];
+                const items = current.items.slice();
+                items[index] = {
+                  ...item,
+                  answer: translated || reply,
+                  answerOriginal: reply,
+                  answerPending: false,
+                };
+                return { ...current, items };
+              });
+            },
+          );
+        }
+      }
 
       if (nextCommand && isCircleQuestion(nextCommand) && nextCommand.status === 'acknowledged') {
         return;
@@ -303,17 +378,23 @@ export function useCirclePatientRemoteCommand(
         const active = sessionRef.current;
         const continuing = isQuestion && !!active && active.endedAt == null;
         const sessionId = continuing ? active.sessionId : isQuestion ? newQuestionSessionId() : '';
+        const languages = languagesRef.current;
+        const tabletQuestion =
+          isQuestion && languages.circleLanguage !== languages.patientLanguage
+            ? await translateForAppLanguage(question, languages.circleLanguage, languages.patientLanguage, 160)
+            : question;
         const sent = await sendPatientRemoteCommand(db, {
           patientId,
           type: params.type,
           requestedByUid: userId,
           requestedByName: params.requestedByName,
           requestedByRole: params.requestedByRole,
-          quickAnswerQuestion: params.quickAnswerQuestion,
+          quickAnswerQuestion: tabletQuestion || question,
           quickAnswerBlocks: params.quickAnswerBlocks,
           quickAnswerSessionId: sessionId || undefined,
         });
         if (isQuestion && block) {
+          questionBlocksRef.current.set(sent.commandId, block);
           const item: QuestionSessionItem = {
             commandId: sent.commandId,
             question,
@@ -354,7 +435,7 @@ export function useCirclePatientRemoteCommand(
         setBusy(false);
       }
     },
-    [db, enabled, patientId, userId],
+    [db, enabled, languagesRef, patientId, userId],
   );
 
   const cancelPendingCommand = useCallback(async () => {
@@ -415,6 +496,7 @@ export function useCirclePatientRemoteCommand(
 
   useEffect(() => {
     if (!session?.endedAt || session.saved || !patientId || !userId || !db) return;
+    if (session.items.some((item) => item.answerPending)) return;
     const answered = session.items.some((item) => item.state === 'answer' && item.answer.trim());
     if (!answered) {
       setSession((current) =>
@@ -434,6 +516,9 @@ export function useCirclePatientRemoteCommand(
       lines: snapshot.items.map((item) => ({
         question: item.question,
         answer: item.state === 'answer' ? item.answer : '',
+        ...(item.answerOriginal && item.answerOriginal !== item.answer
+          ? { originalAnswer: item.answerOriginal }
+          : {}),
       })),
     })
       .then(() => {
@@ -471,18 +556,18 @@ export function useCirclePatientRemoteCommand(
         items: session.items.map((item) => ({
           question: item.question,
           answer: item.state === 'answer' ? item.answer : '',
+          answerOriginal:
+            item.answerOriginal && item.answerOriginal !== item.answer ? item.answerOriginal : undefined,
           state: item.state,
         })),
       }
     : null;
 
-  const pendingQuestion =
-    command &&
-    command.commandId === awaitingCommandId &&
-    command.status === 'pending' &&
-    command.quickAnswerQuestion
-      ? command.quickAnswerQuestion
-      : null;
+  const pendingQuestion = (() => {
+    if (!command || command.commandId !== awaitingCommandId || command.status !== 'pending') return null;
+    const asked = session?.items.find((item) => item.commandId === command.commandId)?.question;
+    return asked || command.quickAnswerQuestion || null;
+  })();
 
   const clearCommandError = useCallback(() => setError(null), []);
 

@@ -11,6 +11,8 @@ import {
   parseVisitCapturePostText,
   APPOINTMENT_INVITE_POST_MARKER,
   type CircleMemberThreadPost,
+  type DoctorVisitCircleLine,
+  type DoctorVisitCircleNote,
 } from '@medxforce/shared';
 import type { CircleUiLanguage } from './circleLanguages';
 import type { CircleTranslator } from './circleI18nContext';
@@ -44,6 +46,27 @@ export function doctorVisitLineTitle(t: CircleTranslator, title: string): string
   if (title === 'check_in') return t('circle.doctorVisitCheckIn');
   const key = DOCTOR_VISIT_ASSESSMENT_KEYS[title];
   return key ? t(key) : title;
+}
+
+/** Doctor’s wording, or the patient’s, for the member who is reading. */
+export function doctorVisitLineForViewer(
+  line: DoctorVisitCircleLine,
+  viewerLanguage: CircleUiLanguage,
+  note: Pick<DoctorVisitCircleNote, 'doctorLanguage'>,
+): { title: string; answer: string; originalTitle?: string; originalAnswer?: string } {
+  const patientTitle = line.patientTitle?.trim() || line.title;
+  const patientAnswer = line.patientAnswer?.trim() || line.answer;
+  const hasPatient = patientTitle !== line.title || patientAnswer !== line.answer;
+  const showPatient = hasPatient && !!note.doctorLanguage && viewerLanguage !== note.doctorLanguage;
+  const title = showPatient ? patientTitle : line.title;
+  const answer = showPatient ? patientAnswer : line.answer;
+  if (!hasPatient) return { title, answer };
+  return {
+    title,
+    answer,
+    originalTitle: showPatient ? line.title : patientTitle,
+    originalAnswer: showPatient ? line.answer : patientAnswer,
+  };
 }
 
 function trimInboxSnippet(text: string, max = INBOX_SNIPPET_CHARS): string {
@@ -140,10 +163,12 @@ export function circlePostInboxSnippet(
     return trimInboxSnippet(buildDropInPostPreviewText(parsedDropIn));
   }
   if (isDoctorVisitThreadPost(post)) {
-    const line = post.doctorVisit?.lines.find((item) => item.answer) || post.doctorVisit?.lines[0];
-    if (!line) return t('circle.doctorVisitNoAnswers');
-    const title = doctorVisitLineTitle(t, line.title);
-    return trimInboxSnippet(line.answer ? `${title} · ${line.answer}` : title);
+    const note = post.doctorVisit;
+    const line = note?.lines.find((item) => item.answer || item.patientAnswer) || note?.lines[0];
+    if (!line || !note) return t('circle.doctorVisitNoAnswers');
+    const shown = doctorVisitLineForViewer(line, viewerLanguage, note);
+    const title = doctorVisitLineTitle(t, shown.title);
+    return trimInboxSnippet(shown.answer ? `${title} · ${shown.answer}` : title);
   }
   if (isQuestionSessionThreadPost(post)) {
     const line = post.questionSession?.lines.find((item) => item.answer) || post.questionSession?.lines[0];

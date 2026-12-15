@@ -4,6 +4,7 @@ import { circleMemberThreadPostsCollection } from '@medxforce/shared';
 export type QuestionSessionPostLine = {
   question: string;
   answer: string;
+  originalAnswer?: string;
 };
 
 export async function publishQuestionSessionPost(
@@ -19,10 +20,16 @@ export async function publishQuestionSessionPost(
   },
 ): Promise<void> {
   const lines = input.lines
-    .map((line) => ({
-      question: line.question.trim().slice(0, 160),
-      answer: line.answer.trim().slice(0, 500),
-    }))
+    .map((line) => {
+      const question = line.question.trim().slice(0, 160);
+      const answer = line.answer.trim().slice(0, 500);
+      const originalAnswer = line.originalAnswer?.trim().slice(0, 500) ?? '';
+      return {
+        question,
+        answer,
+        ...(originalAnswer && originalAnswer !== answer ? { originalAnswer } : {}),
+      };
+    })
     .filter((line) => line.question)
     .slice(0, 20);
   if (!lines.some((line) => line.answer)) return;
