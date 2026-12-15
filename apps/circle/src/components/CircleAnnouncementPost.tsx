@@ -10,8 +10,40 @@ import { extractCareTransitionAnnouncementNote } from '../lib/careTransitionAnno
 import { careTransitionPackIdFromAnnouncementPost } from '../lib/careTransitionAnnouncementUnread';
 import { localizeCareTransitionPack } from '../lib/localizeCareTransition';
 import { resolveStoredMessageText } from '../lib/messageTranslationDisplay';
+import { translateCircleMemberRole } from '../lib/circleScreenI18n';
 import { CircleStoredTranslationMessage } from './CircleStoredTranslationMessage';
 import { CircleFormattedBody } from './CircleFormattedBody';
+import { CircleVisitMetaGrid } from './CircleVisitNoteLayout';
+
+function announcementMetaCells(
+  post: CircleMemberThreadPost,
+  viewerLanguage: CircleUiLanguage,
+  t: CircleTranslator,
+  authorDisplayName?: string,
+): { label: string; value: string }[] {
+  const who = (authorDisplayName || post.authorName || '').trim() || '—';
+  const when = post.createdAt > 0 ? new Date(post.createdAt) : null;
+  return [
+    { label: t('circle.visitMetaPostedBy'), value: who },
+    { label: t('circle.visitMetaRole'), value: translateCircleMemberRole(t, post.authorRole) },
+    when
+      ? {
+          label: t('circle.visitMetaDate'),
+          value: when.toLocaleDateString(viewerLanguage, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          }),
+        }
+      : null,
+    when
+      ? {
+          label: t('circle.visitMetaTime'),
+          value: when.toLocaleTimeString(viewerLanguage, { hour: 'numeric', minute: '2-digit' }),
+        }
+      : null,
+  ].filter((cell): cell is { label: string; value: string } => cell != null);
+}
 
 function splitAnnouncementBody(text: string): { title: string; rest: string } {
   const body = text.replace(/\r\n/g, '\n').trim();
@@ -29,12 +61,14 @@ export function CircleAnnouncementPost({
   viewerLanguage,
   t,
   packId: packIdProp,
+  authorDisplayName,
 }: {
   post: CircleMemberThreadPost;
   isOwn?: boolean;
   viewerLanguage: CircleUiLanguage;
   t: CircleTranslator;
   packId?: CareTransitionPackId | null;
+  authorDisplayName?: string;
 }) {
   const packId = packIdProp ?? careTransitionPackIdFromAnnouncementPost(post);
   const pack = packId ? getCareTransitionPack(packId) : null;
@@ -46,6 +80,7 @@ export function CircleAnnouncementPost({
   const displayText = resolved.displayText.trim() || post.text.trim();
   const { title, rest } = splitAnnouncementBody(displayText);
   const packNote = packId ? extractCareTransitionAnnouncementNote(displayText, packId) : '';
+  const metaCells = announcementMetaCells(post, viewerLanguage, t, authorDisplayName);
 
   if (localizedPack) {
     const hint = t('careTransitionContent.announcementOpenHint');
@@ -67,6 +102,8 @@ export function CircleAnnouncementPost({
             <span>{localizedPack.toLabel}</span>
           </div>
         </section>
+
+        <CircleVisitMetaGrid cells={metaCells} />
 
         {localizedPack.subtitle ? (
           <section className="rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm">
@@ -106,25 +143,30 @@ export function CircleAnnouncementPost({
           {t('circle.announcementKicker')}
         </p>
       </div>
+      <div className="mt-3">
+        <CircleVisitMetaGrid cells={metaCells} />
+      </div>
       {showTitleInCard && title ? (
-        <p className="text-base font-bold text-amber-950 leading-snug">{title}</p>
+        <p className="mt-3 text-base font-bold text-amber-950 leading-snug">{title}</p>
       ) : rest ? (
-        isOwn ? (
-          <CircleFormattedBody text={rest} className="text-sm text-slate-800 font-medium" />
-        ) : (
-          <CircleStoredTranslationMessage
-            text={rest}
-            translations={post.translations?.map((entry) => ({
-              ...entry,
-              text: splitAnnouncementBody(entry.text).rest || entry.text,
-            }))}
-            viewerLanguage={viewerLanguage}
-            className="text-slate-800 text-sm font-medium"
-            t={t}
-            translateIfMissing
-            disableTruncate
-          />
-        )
+        <div className="mt-3">
+          {isOwn ? (
+            <CircleFormattedBody text={rest} className="text-sm text-slate-800 font-medium" />
+          ) : (
+            <CircleStoredTranslationMessage
+              text={rest}
+              translations={post.translations?.map((entry) => ({
+                ...entry,
+                text: splitAnnouncementBody(entry.text).rest || entry.text,
+              }))}
+              viewerLanguage={viewerLanguage}
+              className="text-slate-800 text-sm font-medium"
+              t={t}
+              translateIfMissing
+              disableTruncate
+            />
+          )}
+        </div>
       ) : null}
     </section>
   );

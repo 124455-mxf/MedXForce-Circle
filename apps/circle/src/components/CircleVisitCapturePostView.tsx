@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, CircleHelp, ListChecks, Mic, Quote, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, CircleHelp, ListChecks, Quote, Sparkles } from 'lucide-react';
+import { CircleVisitMetaGrid } from './CircleVisitNoteLayout';
 import type { ParsedVisitCapturePost } from '@medxforce/shared';
 import { cn } from '../lib/utils';
 import type { CircleTranslator } from '../lib/circleI18nContext';
@@ -63,11 +64,13 @@ export function CircleVisitCapturePostView({
   parsed,
   className,
   t,
+  metaCells = [],
   disableTruncate = false,
 }: {
   parsed: ParsedVisitCapturePost;
   className?: string;
   t: CircleTranslator;
+  metaCells?: { label: string; value: string }[];
   disableTruncate?: boolean;
 }) {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -117,23 +120,14 @@ export function CircleVisitCapturePostView({
 
   return (
     <div className={cn('space-y-3', className)}>
-      {hideHeading ? (
-        parsed.startedByLine ? (
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg border border-indigo-100 bg-indigo-50 text-indigo-700 inline-flex items-center justify-center shrink-0">
-              <Mic size={14} aria-hidden />
-            </span>
-            <p className="text-xs text-slate-500 font-medium">{parsed.startedByLine}</p>
-          </div>
-        ) : null
-      ) : (
-        <div>
-          <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.heading}</p>
-          {parsed.startedByLine ? (
-            <p className="text-xs text-slate-500 font-medium mt-1">{parsed.startedByLine}</p>
-          ) : null}
-        </div>
+      {hideHeading ? null : (
+        <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.heading}</p>
       )}
+      {metaCells.length > 0 ? (
+        <CircleVisitMetaGrid cells={metaCells} />
+      ) : parsed.startedByLine ? (
+        <p className="text-xs text-slate-500 font-medium">{parsed.startedByLine}</p>
+      ) : null}
 
       {parsed.summary?.trim() ? (
         <VisitCaptureSection title={t('visitCapture.summaryHeading')} variant="summary">

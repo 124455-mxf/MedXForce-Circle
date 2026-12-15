@@ -1,6 +1,7 @@
 import {
   circleThreadPostBoldTitleLine,
   isAnnouncementThreadPost,
+  isDiscussionThreadPost,
   isAppointmentInviteThreadPost,
   isDoctorVisitThreadPost,
   isQuestionSessionThreadPost,
@@ -14,6 +15,7 @@ import type { Firestore } from 'firebase/firestore';
 import type { CircleUiLanguage } from '../lib/circleLanguages';
 import type { CircleTranslator } from '../lib/circleI18nContext';
 import { CircleAnnouncementPost } from './CircleAnnouncementPost';
+import { CircleDiscussionPost } from './CircleDiscussionPost';
 import { CircleAppointmentInvitePost } from './CircleAppointmentInvitePost';
 import { CircleDropInTranscriptMessage } from './CircleDropInTranscriptMessage';
 import { CircleMessageBodyPreview } from './CircleMessageBodyPreview';
@@ -71,6 +73,7 @@ export function CirclePostBodyRenderer({
         isOwn={isOwn}
         viewerLanguage={viewerLanguage}
         t={t}
+        authorDisplayName={authorDisplayName}
       />
     );
   }
@@ -132,6 +135,7 @@ export function CirclePostBodyRenderer({
         t={t}
         disableTruncate={disableTruncate}
         capturedByDisplayName={authorDisplayName}
+        createdAt={post.createdAt}
         db={db}
         patientId={patientId}
         careCalendarEntryId={post.careCalendarEntryId}
@@ -148,6 +152,20 @@ export function CirclePostBodyRenderer({
         viewerLanguage={viewerLanguage}
         className="text-slate-700 text-base font-medium"
         t={t}
+        disableTruncate={disableTruncate}
+      />
+    );
+  }
+
+  if (isDiscussionThreadPost(post) && !isPollThreadPost(post)) {
+    return (
+      <CircleDiscussionPost
+        post={post}
+        isOwn={isOwn}
+        viewerLanguage={viewerLanguage}
+        t={t}
+        authorDisplayName={authorDisplayName}
+        boldFirstLine={resolvedBoldFirstLine}
         disableTruncate={disableTruncate}
       />
     );

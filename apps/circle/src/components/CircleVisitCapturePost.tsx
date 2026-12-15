@@ -18,6 +18,18 @@ import { translateVisitCaptureParsedForViewer } from '../lib/visitCaptureTransla
 import { visitCaptureStartedByLineWithName } from '../lib/circleReplySenderDisplay';
 import { cn } from '../lib/utils';
 
+function recordedByFacts(
+  recordedBy: string,
+  displayName?: string,
+): { name: string; role: string } {
+  const roleMatch = recordedBy.match(/^(.*)\s+\(([^)]+)\)\s*$/);
+  const rawName = (roleMatch?.[1] ?? recordedBy).trim();
+  const role = roleMatch?.[2]?.trim() ?? '';
+  const preferred = displayName?.trim();
+  const name = preferred && rawName && rawName !== preferred ? preferred : rawName;
+  return { name, role };
+}
+
 /** Visit capture posts — structured sections; headline + analysis in the Circle UI language. */
 export function CircleVisitCapturePost({
   text,
@@ -28,6 +40,7 @@ export function CircleVisitCapturePost({
   patientLanguage,
   showPatientLanguagePill = false,
   capturedByDisplayName,
+  createdAt,
   db,
   patientId,
   careCalendarEntryId,
@@ -41,6 +54,7 @@ export function CircleVisitCapturePost({
   patientLanguage?: string | null;
   showPatientLanguagePill?: boolean;
   capturedByDisplayName?: string;
+  createdAt?: number;
   db?: Firestore;
   patientId?: string;
   careCalendarEntryId?: string | null;
@@ -130,6 +144,32 @@ export function CircleVisitCapturePost({
     return { ...displayParsed, heading, startedByLine };
   }, [capturedByDisplayName, displayParsed, t]);
 
+  const metaCells = useMemo(() => {
+    if (!displayParsed) return [];
+    const facts = recordedByFacts(displayParsed.recordedBy, capturedByDisplayName);
+    const when = createdAt && createdAt > 0 ? new Date(createdAt) : null;
+    return [
+      facts.name ? { label: t('circle.visitMetaRecordedBy'), value: facts.name } : null,
+      facts.role ? { label: t('circle.visitMetaRole'), value: facts.role } : null,
+      when
+        ? {
+            label: t('circle.visitMetaDate'),
+            value: when.toLocaleDateString(viewerLanguage, {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+          }
+        : null,
+      when
+        ? {
+            label: t('circle.visitMetaTime'),
+            value: when.toLocaleTimeString(viewerLanguage, { hour: 'numeric', minute: '2-digit' }),
+          }
+        : null,
+    ].filter((cell): cell is { label: string; value: string } => cell != null);
+  }, [capturedByDisplayName, createdAt, displayParsed, t, viewerLanguage]);
+
   const hasTranslation = resolved.hasTranslation || liveDiffers;
   const fallbackText = showOriginal ? resolved.originalText : resolved.displayText;
 
@@ -164,6 +204,7 @@ export function CircleVisitCapturePost({
           parsed={viewParsed}
           className="text-slate-700 font-medium"
           t={t}
+          metaCells={metaCells}
           disableTruncate={disableTruncate}
         />
       ) : (

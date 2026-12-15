@@ -18,11 +18,13 @@ import {
   isPatientReplyVisibleToCircleMember,
   normalizeInviteEmail,
   shouldShowCircleThreadInitialMessage,
+  isDropInThreadPost,
   type CirclePatientSummary,
 } from '@medxforce/shared';
 import { cn } from '../lib/utils';
 import { CircleMessageBodyPreview } from './CircleMessageBodyPreview';
 import { CircleStoredTranslationMessage } from './CircleStoredTranslationMessage';
+import { CircleDropInTranscriptMessage } from './CircleDropInTranscriptMessage';
 import { CircleMessageExpandOverlay } from './CircleMessageExpandOverlay';
 import { CirclePatientLanguagePill } from './CirclePatientLanguagePill';
 import { useCirclePatientMemberDisplayNames } from '../hooks/useCirclePatientMemberDisplayNames';
@@ -80,10 +82,12 @@ import {
   isIcuDailySummary,
   orderedSummaryEntries,
   splitCircleInbox,
+  summaryDateKeyFromMessage,
   summaryDateLabel,
   summaryUtteranceCount,
   type IcuSummaryEntry,
 } from '../lib/circleCommunicationLog';
+import { CircleVisitMetaGrid } from './CircleVisitNoteLayout';
 import {
   circleMessageAlertAttentionKind,
   isUrgentUnreadAlertAttentionMessage,
@@ -154,6 +158,70 @@ function CircleMessageRecipientPills({
       ))}
     </div>
   );
+}
+
+function communicationLogMetaCells(
+  t: ReturnType<typeof useCircleT>,
+  msg: CircleThreadMessage,
+  entries: IcuSummaryEntry[],
+  language: string,
+): { label: string; value: string }[] {
+  const spoken = entries.filter((entry) => entry.source === 'speak').length;
+  const saved = entries.filter((entry) => entry.source === 'save').length;
+  const key = summaryDateKeyFromMessage(msg);
+  let date = '';
+  if (key) {
+    const [year, month, day] = key.split('-').map((part) => parseInt(part, 10));
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      date = new Date(year, month - 1, day).toLocaleDateString(language, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+  }
+  if (!date) {
+    date = new Date(msg.createdAt).toLocaleDateString(language, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+  return [
+    { label: t('circle.visitMetaDate'), value: date },
+    { label: t('messages.logMetaNotes'), value: String(entries.length) },
+    { label: t('messages.spoken'), value: String(spoken) },
+    { label: t('messages.saved'), value: String(saved) },
+  ];
+}
+
+function alertAttentionMetaCells(
+  t: ReturnType<typeof useCircleT>,
+  kind: 'alert' | 'attention',
+  createdAt: number,
+  language: string,
+): { label: string; value: string }[] {
+  const when = createdAt > 0 ? new Date(createdAt) : null;
+  return [
+    { label: t('messages.alertMetaKind'), value: messagesAlertAttentionKindLabel(t, kind) },
+    when
+      ? {
+          label: t('circle.visitMetaDate'),
+          value: when.toLocaleDateString(language, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+          }),
+        }
+      : null,
+    when
+      ? {
+          label: t('circle.visitMetaTime'),
+          value: when.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }),
+        }
+      : null,
+    { label: t('messages.alertMetaReplies'), value: t('messages.alertMetaClosed') },
+  ].filter((cell): cell is { label: string; value: string } => cell != null);
 }
 
 function IcuUtteranceCard({
@@ -1730,6 +1798,9 @@ export function PatientMessagesScreen({
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
           {error && <p className="text-sm text-red-600">{error}</p>}
+          <CircleVisitMetaGrid
+            cells={communicationLogMetaCells(t, selectedMessage, utterances, language)}
+          />
           {utterances.map((entry, index) => (
             <IcuUtteranceCard key={`${entry.timestamp}-${index}`} entry={entry} t={t} />
           ))}
@@ -1748,6 +1819,11 @@ export function PatientMessagesScreen({
   const selectedAlertBody = selectedAlertKind
     ? messagesThreadBodyText(selectedMessage, language, patientFirstName).trim()
     : '';
+  const alertMeta = selectedAlertKind ? (
+    <CircleVisitMetaGrid
+      cells={alertAttentionMetaCells(t, selectedAlertKind, selectedMessage.createdAt, language)}
+    />
+  ) : null;
   const selectedAlertHistory =
     selectedAlertKind && alertAttentionDetail ? (
       <div className="space-y-2">
@@ -1927,14 +2003,25 @@ export function PatientMessagesScreen({
               ) : null
             ) : (
               <div className="pl-10">
-                <CircleStoredTranslationMessage
-                  text={selectedMessage.text}
-                  translations={selectedMessage.translations}
-                  viewerLanguage={language}
-                  className="text-slate-700 text-base font-medium"
-                  t={t}
-                  translateIfMissing
-                />
+                {isDropInThreadPost({ text: selectedMessage.text }) ? (
+                  <CircleDropInTranscriptMessage
+                    text={selectedMessage.text}
+                    translations={selectedMessage.translations}
+                    viewerLanguage={language}
+                    className="text-slate-700 text-base font-medium"
+                    t={t}
+                    hideTitle
+                  />
+                ) : (
+                  <CircleStoredTranslationMessage
+                    text={selectedMessage.text}
+                    translations={selectedMessage.translations}
+                    viewerLanguage={language}
+                    className="text-slate-700 text-base font-medium"
+                    t={t}
+                    translateIfMissing
+                  />
+                )}
               </div>
             )}
           </div>
@@ -1945,6 +2032,7 @@ export function PatientMessagesScreen({
         ) : null}
 
         <div className="px-4 pt-4 pb-6 space-y-4">
+        {alertMeta}
         {selectedAlertHistory}
         {error && <p className="text-sm text-red-600">{error}</p>}
 
@@ -2049,17 +2137,32 @@ export function PatientMessagesScreen({
           />
         ) : null}
         {showSelectedInitialMessage && !selectedAlertKind ? (
-          <CircleStoredTranslationMessage
-            text={selectedMessage.text}
-            translations={selectedMessage.translations}
-            viewerLanguage={language}
-            className="text-slate-700 text-base font-medium"
-            t={t}
-            translateIfMissing
-            disableTruncate
-          />
+          <div>
+            {isDropInThreadPost({ text: selectedMessage.text }) ? (
+              <CircleDropInTranscriptMessage
+                text={selectedMessage.text}
+                translations={selectedMessage.translations}
+                viewerLanguage={language}
+                className="text-slate-700 text-base font-medium"
+                t={t}
+                disableTruncate
+                hideTitle
+              />
+            ) : (
+              <CircleStoredTranslationMessage
+                text={selectedMessage.text}
+                translations={selectedMessage.translations}
+                viewerLanguage={language}
+                className="text-slate-700 text-base font-medium"
+                t={t}
+                translateIfMissing
+                disableTruncate
+              />
+            )}
+          </div>
         ) : selectedAlertKind ? (
           <div className="space-y-4">
+            {alertMeta}
             {selectedAlertBody ? (
               <div
                 className={cn(

@@ -1,6 +1,7 @@
 import type { QuestionSessionCircleNote } from '@medxforce/shared';
 import type { CircleUiLanguage } from '../lib/circleLanguages';
 import type { CircleTranslator } from '../lib/circleI18nContext';
+import { CircleVisitAnswerList, CircleVisitMetaGrid } from './CircleVisitNoteLayout';
 
 function formatLength(ms: number, t: CircleTranslator): string {
   const total = Math.max(0, Math.round(ms / 1000));
@@ -21,36 +22,32 @@ export function CircleQuestionSessionPost({
   t: CircleTranslator;
 }) {
   if (!note) return null;
-  const when = new Date(note.startedAt).toLocaleString(viewerLanguage, {
+  const when = new Date(note.startedAt);
+  const date = when.toLocaleDateString(viewerLanguage, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
   });
+  const time = when.toLocaleTimeString(viewerLanguage, { hour: 'numeric', minute: '2-digit' });
   const length = formatLength(Math.max(0, note.endedAt - note.startedAt), t);
   return (
     <div className="space-y-3 text-slate-800">
-      <div>
-        <p className="text-base font-bold">{t('circle.questionSessionHeading')}</p>
-        <p className="text-sm text-slate-500 mt-0.5">
-          {note.askedByName} · {when} · {length}
-        </p>
-      </div>
-      {note.lines.length === 0 ? (
-        <p className="text-sm text-slate-600">{t('circle.questionSessionNoAnswers')}</p>
-      ) : (
-        <div className="space-y-3">
-          {note.lines.map((line, index) => (
-            <div key={`${line.question}-${index}`}>
-              <p className="text-sm font-bold">{line.question}</p>
-              <p className="text-sm text-slate-600 mt-0.5">
-                {line.answer || t('remotePromptsModal.quickAnswersNoAnswer')}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
+      <p className="text-base font-bold">{t('circle.questionSessionHeading')}</p>
+      <CircleVisitMetaGrid
+        cells={[
+          { label: t('circle.visitMetaAskedBy'), value: note.askedByName || '—' },
+          { label: t('circle.visitMetaDate'), value: date },
+          { label: t('circle.visitMetaTime'), value: time },
+          { label: t('circle.visitMetaLength'), value: length },
+        ]}
+      />
+      <CircleVisitAnswerList
+        empty={t('circle.questionSessionNoAnswers')}
+        lines={note.lines.map((line) => ({
+          title: line.question,
+          answer: line.answer || t('remotePromptsModal.quickAnswersNoAnswer'),
+        }))}
+      />
     </div>
   );
 }
