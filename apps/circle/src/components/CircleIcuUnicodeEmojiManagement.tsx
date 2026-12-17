@@ -178,13 +178,13 @@ export function CircleIcuUnicodeEmojiManagement({
   };
 
   return (
-    <div className="rounded-2xl border border-red-200/80 bg-white overflow-hidden">
+    <div className="rounded-2xl border border-blue-200/80 bg-white overflow-hidden">
       <button
         type="button"
         onClick={() => setCollapsed((open) => !open)}
-        className="w-full p-4 flex items-start justify-between gap-3 hover:bg-red-50/50 transition-colors"
+        className="w-full p-4 flex items-start justify-between gap-3 hover:bg-blue-50/50 transition-colors"
       >
-        <div className="flex items-start gap-3 text-red-800 min-w-0 text-left">
+        <div className="flex items-start gap-3 text-blue-700 min-w-0 text-left">
           <Smile size={20} className="shrink-0 mt-0.5" />
           <div className="min-w-0">
             <h4 className="font-semibold text-sm leading-snug">{t('remoteSettings.icuEmoji.heading')}</h4>
@@ -205,7 +205,7 @@ export function CircleIcuUnicodeEmojiManagement({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden px-4 pb-4 space-y-4 border-t border-red-100"
+            className="overflow-hidden px-4 pb-4 space-y-4 border-t border-blue-100"
           >
             <div className="grid grid-cols-2 gap-2 pt-3">
               <button
@@ -216,12 +216,15 @@ export function CircleIcuUnicodeEmojiManagement({
                 className={cn(
                   'flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors min-w-0',
                   isDefaultLayout
-                    ? 'border-red-700 bg-red-700 text-white cursor-default'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-red-50',
+                    ? 'border-blue-600 bg-blue-600 text-white cursor-default'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-blue-50',
                 )}
               >
                 <RotateCcw size={14} className="shrink-0" />
-                <span className="leading-snug text-center">{t('remoteSettings.icuEmoji.useDefault')}</span>
+                <span className="leading-snug text-center">
+                  {t('remoteSettings.icuEmoji.useDefault')}
+                  {isDefaultLayout ? ` · ${t('remoteSettings.icuEmoji.active')}` : ''}
+                </span>
               </button>
               <button
                 type="button"
@@ -231,12 +234,15 @@ export function CircleIcuUnicodeEmojiManagement({
                 className={cn(
                   'flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors min-w-0',
                   followGlobal
-                    ? 'border-red-700 bg-red-700 text-white cursor-default'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-red-50',
+                    ? 'border-blue-600 bg-blue-600 text-white cursor-default'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-blue-50',
                 )}
               >
                 <Globe size={14} className="shrink-0" />
-                <span className="leading-snug text-center">{t('remoteSettings.icuEmoji.reset')}</span>
+                <span className="leading-snug text-center">
+                  {t('remoteSettings.icuEmoji.reset')}
+                  {followGlobal ? ` · ${t('remoteSettings.icuEmoji.active')}` : ''}
+                </span>
               </button>
               <p className={cn(
                 'text-xs font-medium leading-snug whitespace-pre-line',

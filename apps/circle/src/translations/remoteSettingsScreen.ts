@@ -37,6 +37,7 @@ const remoteSettingsEnglish = {
     icuOnly: 'These settings only apply while the ICU mode is active!',
     useDefault: 'Default ICU emojis',
     reset: 'Global emoji layout',
+    active: 'Active',
     visible: 'Visible',
     hidden: 'Hidden',
     categories: {
@@ -446,6 +447,7 @@ const remoteSettingsGerman = {
     icuOnly: 'Diese Einstellungen gelten nur, solange der ICU-Modus aktiv ist!',
     useDefault: 'Standard-ICU-Emojis',
     reset: 'Globales Emoji-Layout',
+    active: 'Aktiv',
     visible: 'Sichtbar',
     hidden: 'Ausgeblendet',
     categories: {
@@ -858,6 +860,7 @@ const remoteSettingsSpanish = {
     icuOnly: '¡Estos ajustes solo aplican mientras el modo UCI está activo!',
     useDefault: 'Emojis UCI predeterminados',
     reset: 'Diseño global de emojis',
+    active: 'Activo',
     visible: 'Visible',
     hidden: 'Oculto',
     categories: {
@@ -1269,6 +1272,7 @@ const remoteSettingsPolish = {
     icuOnly: 'Te ustawienia działają tylko wtedy, gdy tryb OIOM jest aktywny!',
     useDefault: 'Domyślne emoji OIOM',
     reset: 'Globalny układ emoji',
+    active: 'Aktywny',
     visible: 'Widoczne',
     hidden: 'Ukryte',
     categories: {
