@@ -211,12 +211,13 @@ export function CircleIcuUnicodeEmojiManagement({
               <button
                 type="button"
                 disabled={isDefaultLayout}
+                aria-pressed={isDefaultLayout}
                 onClick={() => persistStore(applyDefaultIcuUnicodeEmojiOverride(store))}
                 className={cn(
                   'flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors min-w-0',
                   isDefaultLayout
-                    ? 'border-slate-100 text-slate-300 cursor-not-allowed'
-                    : 'border-red-200 text-red-800 hover:bg-red-50',
+                    ? 'border-red-700 bg-red-700 text-white cursor-default'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-red-50',
                 )}
               >
                 <RotateCcw size={14} className="shrink-0" />
@@ -225,21 +226,28 @@ export function CircleIcuUnicodeEmojiManagement({
               <button
                 type="button"
                 disabled={followGlobal}
+                aria-pressed={followGlobal}
                 onClick={() => persistStore(clearModeUnicodeEmojiOverride(store))}
                 className={cn(
                   'flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors min-w-0',
                   followGlobal
-                    ? 'border-slate-100 text-slate-300 cursor-not-allowed'
-                    : 'border-slate-200 text-slate-700 hover:bg-slate-50',
+                    ? 'border-red-700 bg-red-700 text-white cursor-default'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-red-50',
                 )}
               >
                 <Globe size={14} className="shrink-0" />
                 <span className="leading-snug text-center">{t('remoteSettings.icuEmoji.reset')}</span>
               </button>
-              <p className="text-xs text-slate-500 font-medium leading-snug whitespace-pre-line">
+              <p className={cn(
+                'text-xs font-medium leading-snug whitespace-pre-line',
+                isDefaultLayout ? 'text-slate-800' : 'text-slate-500',
+              )}>
                 {t('remoteSettings.icuEmoji.defaultHint')}
               </p>
-              <p className="text-xs text-slate-500 font-medium leading-snug">
+              <p className={cn(
+                'text-xs font-medium leading-snug',
+                followGlobal ? 'text-slate-800' : 'text-slate-500',
+              )}>
                 {t('remoteSettings.icuEmoji.globalHint')}
               </p>
             </div>
