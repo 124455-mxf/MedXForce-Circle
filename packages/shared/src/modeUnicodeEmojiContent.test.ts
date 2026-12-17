@@ -8,6 +8,7 @@ import {
   hasModeUnicodeEmojiOverride,
   isDefaultIcuUnicodeEmojiOverride,
   sanitizeModeUnicodeEmojiContent,
+  sanitizeModeUnicodeEmojiOverride,
   toggleModeUnicodeCategoryVisible,
   updateModeUnicodeBoardOrder,
 } from './modeUnicodeEmojiContent';
@@ -82,5 +83,14 @@ const cleanedBoard = sanitizeModeUnicodeEmojiContent({
   intensive_care: { boardOrder: ['u3', '', 1, 'u1'] },
 });
 assert.deepEqual(cleanedBoard?.intensive_care?.boardOrder, ['u3', 'u1']);
+
+const staleGlobal = sanitizeModeUnicodeEmojiOverride({
+  followGlobal: true,
+  boardOrder: ['u3'],
+  emojiVisible: { gestures: { u3: true } },
+});
+assert.equal(staleGlobal?.followGlobal, undefined);
+assert.deepEqual(staleGlobal?.boardOrder, ['u3']);
+assert.deepEqual(sanitizeModeUnicodeEmojiOverride({ followGlobal: true }), { followGlobal: true });
 
 console.log('modeUnicodeEmojiContent tests passed');

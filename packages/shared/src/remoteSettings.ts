@@ -1,4 +1,5 @@
 import {
+  deleteField,
   doc,
   onSnapshot,
   setDoc,
@@ -1217,11 +1218,14 @@ export async function writeRemoteSettings(
   db: Firestore,
   settings: PatientRemoteSettingsDoc,
 ): Promise<void> {
-  await setDoc(
-    remoteSettingsDocRef(db, settings.patientId),
-    stripUndefinedDeep(settings),
-    { merge: true },
-  );
+  const ref = remoteSettingsDocRef(db, settings.patientId);
+  const payload = stripUndefinedDeep(settings);
+  // Merge keeps nested keys this write does not mention. Clear the emoji map
+  // first so a new Default or Global choice replaces the previous one.
+  if (Object.prototype.hasOwnProperty.call(settings, 'modeUnicodeEmojiContent')) {
+    await setDoc(ref, { modeUnicodeEmojiContent: deleteField() }, { merge: true });
+  }
+  await setDoc(ref, payload, { merge: true });
 }
 
 export function canViewRemoteSettingsTab(

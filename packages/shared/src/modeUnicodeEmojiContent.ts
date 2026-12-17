@@ -89,6 +89,11 @@ export function sanitizeModeUnicodeEmojiOverride(raw: unknown): ModeUnicodeEmoji
   if (emojiVisible) override.emojiVisible = emojiVisible;
   if (boardOrder) override.boardOrder = boardOrder;
   if (d.followGlobal === true) override.followGlobal = true;
+  // Firestore merge keeps followGlobal beside a later Default save. That flag
+  // alone means the everyday board. Next to a real board it is leftover.
+  if (override.followGlobal && Object.keys(override).length > 1) {
+    delete override.followGlobal;
+  }
   return Object.keys(override).length ? override : undefined;
 }
 
