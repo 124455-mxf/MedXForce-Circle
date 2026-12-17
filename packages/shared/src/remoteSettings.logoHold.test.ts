@@ -35,6 +35,17 @@ assert.equal(getRemoteSettingValue(turnedOff, 'logoLongPressOpensSettings'), fal
 const afterIcu = setRemoteAppMode(turnedOff, 'intensive_care');
 assert.equal(afterIcu.logoLongPressOpensSettings, false);
 assert.equal(afterIcu.appMode, 'intensive_care');
+assert.equal(afterIcu.contentFontSize, 'large');
+assert.equal(afterIcu.showAlertButton, true);
+assert.equal(afterIcu.showAttentionButton, true);
+assert.equal(afterIcu.detectEngagementNeed, false);
+assert.equal(afterIcu.useAiAssistant, true);
+assert.equal(hospitalDefaults.contentFontSize, 'medium');
+assert.equal(hospitalDefaults.showQuickSettings, true);
+assert.equal(hospitalDefaults.detectEngagementNeed, true);
+assert.equal(hospitalDefaults.featuresVisibility?.schedule, false);
+assert.equal(hospitalDefaults.useAiAssistant, true);
+assert.equal(hospitalDefaults.dashboardLayout?.preset, undefined);
 
 const afterHospital = setRemoteAppMode(afterIcu, 'hospital');
 assert.equal(afterHospital.logoLongPressOpensSettings, false);
@@ -42,6 +53,22 @@ assert.equal(afterHospital.logoLongPressOpensSettings, false);
 const afterDailyLife = setRemoteAppMode(afterHospital, 'user');
 assert.equal(afterDailyLife.appMode, 'user');
 assert.equal(afterDailyLife.logoLongPressOpensSettings, true);
+assert.equal(afterDailyLife.contentFontSize, 'medium');
+assert.equal(afterDailyLife.speakOnSelection, false);
+assert.equal(afterDailyLife.detectEngagementNeed, true);
+assert.equal(afterDailyLife.featuresVisibility?.journeyDiary, true);
+assert.equal(afterDailyLife.journeyDiary?.allowViewSharedEntries, true);
+assert.equal(afterDailyLife.useAiAssistant, true);
+
+const icuMinimal = setRemoteAppMode(
+  { ...hospitalDefaults, intensiveCareExperience: 'minimal_focus' },
+  'intensive_care',
+);
+assert.equal(icuMinimal.intensiveCareExperience, 'minimal_focus');
+assert.equal(icuMinimal.showAlertButton, false);
+assert.equal(icuMinimal.showAttentionButton, false);
+assert.equal(icuMinimal.featuresVisibility?.intensiveCarePainAssessment, false);
+assert.equal(icuMinimal.featuresVisibility?.intensiveCareDoctorQuickAnswers, false);
 
 assert.equal(getRemoteSettingValue(base, 'doctorVisitEnabled'), true);
 assert.equal(hospitalDefaults.doctorVisitEnabled, true);

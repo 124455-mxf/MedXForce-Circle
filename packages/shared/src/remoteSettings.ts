@@ -771,7 +771,7 @@ function remoteFeaturesVisibilityPresetForMode(mode: RemoteAppMode): RemoteFeatu
   const activity = remoteActivityPresetForMode(mode);
   const assessments = remoteAssessmentPresetForMode(mode);
   const healthAssessments = mode === 'user';
-  const schedule = mode !== 'intensive_care';
+  const schedule = mode === 'user';
 
   return {
     dashboard: mode === 'user',
@@ -782,7 +782,7 @@ function remoteFeaturesVisibilityPresetForMode(mode: RemoteAppMode): RemoteFeatu
     healthAssessments,
     schedule,
     analytics: mode === 'user',
-    journeyDiary: false,
+    journeyDiary: mode === 'user',
     intensiveCareSoulMusic: false,
     intensiveCareSoulMediaLibrary: false,
     intensiveCarePainAssessment: mode === 'intensive_care',
@@ -1261,7 +1261,7 @@ const REMOTE_PROXY_PRESET_BY_MODE: Record<
   hospital: {
     showAlertButton: true,
     showAttentionButton: true,
-    detectEngagementNeed: false,
+    detectEngagementNeed: true,
     showSaveButton: true,
     useAiAssistant: true,
     aiConversation: false,
@@ -1270,7 +1270,7 @@ const REMOTE_PROXY_PRESET_BY_MODE: Record<
   user: {
     showAlertButton: true,
     showAttentionButton: true,
-    detectEngagementNeed: false,
+    detectEngagementNeed: true,
     showSaveButton: true,
     useAiAssistant: true,
     aiConversation: false,
@@ -1309,7 +1309,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       journeyDiary: { allowViewSharedEntries: false },
       dailyCheckIn: { enabled: false, quietHours: { ...REMOTE_DAILY_CHECKIN_QUIET_HOURS } },
       visibleAreas: { phrases: false, categories: false, emojis: false, unicode: true },
-      contentFontSize: 'medium',
+      contentFontSize: 'large',
     };
   }
 
@@ -1325,13 +1325,13 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
       hideRightSidebar: true,
       betterVisibleCursor: true,
       showAiSuggestions: true,
-      speakOnSelection: true,
+      speakOnSelection: false,
       showFrequentlyUsed: true,
       enableAudioInput: true,
       showTranslateButton: true,
       minimizeTextWindowHeight: false,
       featuresVisibility: remoteFeaturesVisibilityPresetForMode('user'),
-      journeyDiary: { allowViewSharedEntries: false },
+      journeyDiary: { allowViewSharedEntries: true },
       dailyCheckIn: {
         enabled: true,
         quietHours: { ...REMOTE_DAILY_CHECKIN_QUIET_HOURS },
@@ -1345,7 +1345,7 @@ function remotePresetPayloadForMode(mode: RemoteAppMode): RemoteSettingsPayload 
     appMode: 'hospital',
     ...proxyPreset,
     showUserInSidebar: false,
-    showQuickSettings: false,
+    showQuickSettings: true,
     showSettingsInSidebar: false,
     logoLongPressOpensSettings: true,
     doctorVisitEnabled: true,
@@ -1581,8 +1581,8 @@ export function setRemoteAppMode(
       appMode === 'user' ? true : doc.logoLongPressOpensSettings !== false,
   };
   if (appMode === 'intensive_care') {
-    next.dashboardLayout = { ...doc.dashboardLayout, preset: 'minimal' };
-    next.intensiveCareExperience = doc.intensiveCareExperience ?? 'standard';
+    const experience = doc.intensiveCareExperience ?? 'standard';
+    next = setRemoteIntensiveCareExperience(next, experience);
   } else {
     delete next.intensiveCareExperience;
   }
