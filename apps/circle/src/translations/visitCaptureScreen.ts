@@ -54,6 +54,10 @@ export const visitCaptureScreenEnglish = {
   errorProcessingFailed: 'The note could not be written. Please try again.',
   errorServiceUnavailable:
     'The recording service is not available right now. The recording is still saved. Please try again later.',
+  errorNoSpeech:
+    'No speech was found in this recording. It is still saved. Record again when people are speaking, or delete it.',
+  errorTranscriptUnreliable:
+    'This recording could not be turned into a reliable note, so nothing was shared. The recording is still saved.',
   errorShareFailed: 'Could not share with care team.',
 };
 
@@ -112,6 +116,10 @@ export const visitCaptureScreenGerman = {
   errorProcessingFailed: 'Die Notiz konnte nicht geschrieben werden. Bitte versuchen Sie es erneut.',
   errorServiceUnavailable:
     'Der Aufnahmedienst ist gerade nicht erreichbar. Die Aufnahme bleibt gespeichert. Bitte versuchen Sie es später erneut.',
+  errorNoSpeech:
+    'In dieser Aufnahme wurde keine Sprache erkannt. Sie bleibt gespeichert. Nehmen Sie das Gespräch auf, wenn gesprochen wird, oder löschen Sie sie.',
+  errorTranscriptUnreliable:
+    'Aus dieser Aufnahme konnte keine verlässliche Notiz erstellt werden, daher wurde nichts geteilt. Die Aufnahme bleibt gespeichert.',
   errorShareFailed: 'Freigabe für das Pflegeteam fehlgeschlagen.',
 };
 
@@ -170,6 +178,10 @@ export const visitCaptureScreenSpanish = {
   errorProcessingFailed: 'No se pudo escribir la nota. Inténtelo de nuevo.',
   errorServiceUnavailable:
     'El servicio de grabación no está disponible ahora. La grabación sigue guardada. Inténtelo más tarde.',
+  errorNoSpeech:
+    'No se detectó habla en esta grabación. Sigue guardada. Grabe de nuevo cuando haya conversación, o elimínela.',
+  errorTranscriptUnreliable:
+    'Esta grabación no se pudo convertir en una nota fiable, así que no se compartió nada. La grabación sigue guardada.',
   errorShareFailed: 'No se pudo compartir con el equipo de cuidados.',
 };
 
@@ -228,5 +240,9 @@ export const visitCaptureScreenPolish = {
   errorProcessingFailed: 'Nie udało się zapisać notatki. Spróbuj ponownie.',
   errorServiceUnavailable:
     'Usługa nagrywania jest teraz niedostępna. Nagranie pozostaje zapisane. Spróbuj później.',
+  errorNoSpeech:
+    'W tym nagraniu nie wykryto mowy. Nagranie pozostaje zapisane. Nagraj ponownie, gdy ktoś mówi, albo je usuń.',
+  errorTranscriptUnreliable:
+    'Z tego nagrania nie udało się utworzyć wiarygodnej notatki, więc nic nie udostępniono. Nagranie pozostaje zapisane.',
   errorShareFailed: 'Nie udało się udostępnić zespołowi opieki.',
 };

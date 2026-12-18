@@ -22,6 +22,8 @@ export function visitCaptureFailureText(
   t: (key: string) => string,
 ): string {
   const text = (raw ?? '').trim();
+  if (text === 'no_speech') return t('visitCapture.errorNoSpeech');
+  if (text === 'transcript_unreliable') return t('visitCapture.errorTranscriptUnreliable');
   const lower = text.toLowerCase();
   if (
     text === 'service_unavailable' ||
@@ -43,6 +45,8 @@ export function visitCaptureShareText(
   t: (key: string) => string,
 ): string {
   const text = (raw ?? '').trim();
+  if (text === 'no_speech') return t('visitCapture.errorNoSpeech');
+  if (text === 'transcript_unreliable') return t('visitCapture.errorTranscriptUnreliable');
   if (isPublicAiErrorText(text)) return t('visitCapture.errorShareFailed');
   return text;
 }
