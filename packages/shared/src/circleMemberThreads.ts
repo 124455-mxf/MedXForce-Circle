@@ -12,6 +12,7 @@ import type { CircleMemberRole } from './patientPermissions';
 import { isDropInThreadPost } from './dropIn';
 import { isVisitCaptureThreadPost } from './visitCapture';
 import { isAppointmentInviteThreadPost } from './careCalendarInvite';
+import { QUICK_ANSWER_QUESTION_MAX } from './patientRemoteCommands';
 
 /** Author or proxy may delete for everyone within this window (unless someone responded). */
 export const CIRCLE_THREAD_POST_DELETE_WINDOW_MS = 30 * 60 * 1000;
@@ -447,7 +448,7 @@ function parseQuestionSessionCircleNote(raw: unknown): QuestionSessionCircleNote
     ? note.lines.slice(0, 20).flatMap((item) => {
         if (!item || typeof item !== 'object') return [];
         const line = item as { question?: unknown; answer?: unknown; originalAnswer?: unknown };
-        const question = typeof line.question === 'string' ? line.question.trim().slice(0, 160) : '';
+        const question = typeof line.question === 'string' ? line.question.trim().slice(0, QUICK_ANSWER_QUESTION_MAX) : '';
         const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
         const originalAnswer =
           typeof line.originalAnswer === 'string' ? line.originalAnswer.trim().slice(0, 500) : '';

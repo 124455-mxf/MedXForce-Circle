@@ -15,6 +15,9 @@ export const PATIENT_REMOTE_COMMAND_DOC_ID = 'live';
 /** How long the patient prompt stays visible and Circle waits for a response. */
 export const PATIENT_REMOTE_COMMAND_RESPONSE_TIMEOUT_MS = 120 * 1000;
 
+/** Characters allowed in a question sent to the tablet. Keep in sync with DOCTOR_VISIT_QUESTION_MAX. */
+export const QUICK_ANSWER_QUESTION_MAX = 100;
+
 /** @deprecated Use PATIENT_REMOTE_COMMAND_RESPONSE_TIMEOUT_MS */
 export const PATIENT_REMOTE_COMMAND_TTL_MS = PATIENT_REMOTE_COMMAND_RESPONSE_TIMEOUT_MS;
 
@@ -118,7 +121,9 @@ export function parsePatientRemoteCommand(
   if (!commandId || !requestedAt) return null;
 
   const quickAnswerQuestion =
-    typeof data.quickAnswerQuestion === 'string' ? data.quickAnswerQuestion.trim().slice(0, 160) : '';
+    typeof data.quickAnswerQuestion === 'string'
+      ? data.quickAnswerQuestion.trim().slice(0, QUICK_ANSWER_QUESTION_MAX)
+      : '';
   const quickAnswerBlocks = Array.isArray(data.quickAnswerBlocks)
     ? data.quickAnswerBlocks.filter(
         (item): item is QuickAnswerBlock =>
@@ -400,7 +405,7 @@ export async function sendPatientRemoteCommand(
   },
 ): Promise<PatientRemoteCommandDoc> {
   const now = Date.now();
-  const question = params.quickAnswerQuestion?.trim().slice(0, 160) ?? '';
+  const question = params.quickAnswerQuestion?.trim().slice(0, QUICK_ANSWER_QUESTION_MAX) ?? '';
   const block = params.quickAnswerBlocks?.find(
     (item): item is QuickAnswerBlock =>
       item === 'yesNo' || item === 'scale' || item === 'mood' || item === 'typed',

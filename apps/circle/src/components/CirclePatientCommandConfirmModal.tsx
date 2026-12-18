@@ -3,6 +3,7 @@ import { useDictation } from '../hooks/useDictation';
 import { createPortal } from 'react-dom';
 import { Calendar, ClipboardList, Loader2, Mic, Radio, X } from 'lucide-react';
 import type { PatientRemoteCommandType, QuickAnswerBlock } from '@medxforce/shared';
+import { QUICK_ANSWER_QUESTION_MAX } from '@medxforce/shared';
 import type { CircleQuestionSession } from '../hooks/useCirclePatientRemoteCommand';
 import { useCircleI18nContext, useCircleT, type CircleTranslator } from '../lib/circleI18nContext';
 import { circleUiLanguageToLocale } from '../lib/circleLanguages';
@@ -12,6 +13,8 @@ import {
   remoteCommandConfirmTitleI18n,
   remotePromptAwaitingCountdownLabel,
 } from '../lib/remotePromptsModalI18n';
+
+const QUESTION_LIMIT = QUICK_ANSWER_QUESTION_MAX;
 
 type CirclePatientCommandConfirmModalProps = {
   open: boolean;
@@ -44,6 +47,13 @@ function formatSessionLength(ms: number, t: CircleTranslator): string {
   return t('circle.doctorVisitMinutesSeconds', { count: minutes, seconds });
 }
 
+function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
 export function CirclePatientCommandConfirmModal({
   open,
   type,
@@ -73,6 +83,14 @@ export function CirclePatientCommandConfirmModal({
   const [copied, setCopied] = useState(false);
   const { isRecording, micError, setMicError, toggleRecording, stopRecording } = useDictation();
   const showSession = !!questionSession && !questionSession.awaitingFirstAccept;
+  const sessionClockOn = showSession && questionSession?.phase !== 'summary';
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!sessionClockOn) return;
+    setClockNow(Date.now());
+    const id = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [sessionClockOn]);
   const composingQuestion =
     type === 'open_quick_answers' &&
     !awaiting &&
@@ -96,6 +114,7 @@ export function CirclePatientCommandConfirmModal({
   if (!open || !type || typeof document === 'undefined') return null;
 
   const lockDismiss = sending || awaiting;
+  const sessionInProgress = showSession && questionSession?.phase !== 'summary';
   const countdown =
     awaiting && secondsRemaining != null ? Math.max(0, secondsRemaining) : null;
   const Icon =
@@ -110,12 +129,37 @@ export function CirclePatientCommandConfirmModal({
     type === 'open_quick_answers' && !awaiting && !showSession && quickAnswersStep === 'ask';
   const questionText = draft.trim();
   const questionTextReady = questionText.length >= 2;
+  const questionFull = draft.length >= QUESTION_LIMIT;
   const applyDraft = (next: string) => {
-    const clipped = next.slice(0, 160);
+    const clipped = next.slice(0, QUESTION_LIMIT);
     setDraft(clipped);
+    if (clipped.length >= QUESTION_LIMIT) stopRecording();
     if (clipped.trim().length >= 2) setQuestionMissing(false);
     if (showSession && questionSession?.phase === 'answer') onTouchQuestionSession?.();
   };
+  const startDictate = () => {
+    setMicError(null);
+    if (!isRecording && draft.length >= QUESTION_LIMIT) return;
+    void toggleRecording(() => draft, applyDraft);
+  };
+  const questionCount = () => (
+    <div className="space-y-0.5">
+      <p
+        className={`text-right text-xs tabular-nums ${questionFull ? 'font-semibold text-amber-800' : 'text-slate-500'}`}
+        aria-live="polite"
+      >
+        {t('remotePromptsModal.quickAnswersQuestionCount', {
+          count: draft.length,
+          limit: QUESTION_LIMIT,
+        })}
+      </p>
+      {questionFull ? (
+        <p className="text-right text-xs font-semibold text-amber-800">
+          {t('remotePromptsModal.quickAnswersQuestionFull')}
+        </p>
+      ) : null}
+    </div>
+  );
   const chooseBlock = (item: QuickAnswerBlock) => {
     setBlock(item);
     setAnswerTypeMissing(false);
@@ -214,7 +258,7 @@ export function CirclePatientCommandConfirmModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/50"
-      onClick={lockDismiss ? undefined : onClose}
+      onClick={lockDismiss || sessionInProgress ? undefined : onClose}
       role="presentation"
     >
       <div
@@ -252,6 +296,23 @@ export function CirclePatientCommandConfirmModal({
               }`}
             >
               {body}
+            </p>
+          ) : null}
+          {sessionClockOn && questionSession ? (
+            <p className="text-sm tabular-nums text-slate-500">
+              <span>
+                {t('remotePromptsModal.quickAnswersSessionTime', {
+                  time: formatClock(clockNow - questionSession.startedAt),
+                })}
+              </span>
+              {questionSession.phase === 'waiting' && questionSession.questionActiveSince ? (
+                <span className="font-semibold text-slate-700">
+                  {' · '}
+                  {t('remotePromptsModal.quickAnswersOnTablet', {
+                    time: formatClock(clockNow - questionSession.questionActiveSince),
+                  })}
+                </span>
+              ) : null}
             </p>
           ) : null}
           {showSession && questionSession && questionSession.phase !== 'waiting' ? (
@@ -347,14 +408,12 @@ export function CirclePatientCommandConfirmModal({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMicError(null);
-                    void toggleRecording(() => draft, applyDraft);
-                  }}
+                  onClick={startDictate}
+                  disabled={questionFull && !isRecording}
                   className={
                     isRecording
                       ? 'inline-flex items-center gap-1 text-sm font-semibold text-blue-600'
-                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800'
+                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:cursor-default disabled:text-slate-300 disabled:hover:text-slate-300'
                   }
                   aria-pressed={isRecording}
                 >
@@ -366,12 +425,13 @@ export function CirclePatientCommandConfirmModal({
               </div>
               <textarea
                 value={draft}
-                maxLength={160}
-                rows={3}
+                maxLength={QUESTION_LIMIT}
+                rows={4}
                 placeholder={t('remotePromptsModal.quickAnswersQuestionPlaceholder')}
                 onChange={(event) => applyDraft(event.target.value)}
                 className={questionFieldClass}
               />
+              {questionCount()}
               {micError ? <p className="text-xs text-red-600">{micError}</p> : null}
             </div>
             <div className="space-y-1.5">
@@ -408,14 +468,12 @@ export function CirclePatientCommandConfirmModal({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMicError(null);
-                    void toggleRecording(() => draft, applyDraft);
-                  }}
+                  onClick={startDictate}
+                  disabled={questionFull && !isRecording}
                   className={
                     isRecording
                       ? 'inline-flex items-center gap-1 text-sm font-semibold text-blue-600'
-                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800'
+                      : 'inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:cursor-default disabled:text-slate-300 disabled:hover:text-slate-300'
                   }
                   aria-pressed={isRecording}
                 >
@@ -427,12 +485,13 @@ export function CirclePatientCommandConfirmModal({
               </div>
               <textarea
                 value={draft}
-                maxLength={160}
-                rows={3}
+                maxLength={QUESTION_LIMIT}
+                rows={4}
                 placeholder={t('remotePromptsModal.quickAnswersQuestionPlaceholder')}
                 onChange={(event) => applyDraft(event.target.value)}
                 className={questionFieldClass}
               />
+              {questionCount()}
               {micError ? <p className="text-xs text-red-600">{micError}</p> : null}
             </div>
             <div className="space-y-1.5">

@@ -1,5 +1,5 @@
 import { addDoc, type Firestore } from 'firebase/firestore';
-import { circleMemberThreadPostsCollection } from '@medxforce/shared';
+import { circleMemberThreadPostsCollection, QUICK_ANSWER_QUESTION_MAX } from '@medxforce/shared';
 
 export type QuestionSessionPostLine = {
   question: string;
@@ -21,7 +21,7 @@ export async function publishQuestionSessionPost(
 ): Promise<void> {
   const lines = input.lines
     .map((line) => {
-      const question = line.question.trim().slice(0, 160);
+      const question = line.question.trim().slice(0, QUICK_ANSWER_QUESTION_MAX);
       const answer = line.answer.trim().slice(0, 500);
       const originalAnswer = line.originalAnswer?.trim().slice(0, 500) ?? '';
       return {

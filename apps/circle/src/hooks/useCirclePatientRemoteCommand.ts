@@ -8,6 +8,7 @@ import {
   patientRemoteCommandResponseDeadline,
   readCircleAwaitingRemoteCommandResponse,
   markPatientQuickAnswerSessionEnded,
+  QUICK_ANSWER_QUESTION_MAX,
   sendPatientRemoteCommand,
   subscribePatientRemoteCommand,
   writeCircleAwaitingRemoteCommandResponse,
@@ -22,7 +23,7 @@ import type { CircleUiLanguage } from '../lib/circleLanguages';
 import { translateForAppLanguage } from '../lib/circlePatientMessageTranslate';
 import { publishQuestionSessionPost } from '../lib/questionSessionPost';
 
-/** Quiet time after an answer before the question sheet becomes the summary. */
+/** Quiet time with no new answer before the sheet closes and the tablet question goes away. */
 const QUESTION_SESSION_IDLE_MS = 2 * 60 * 1000;
 
 export type CircleQuestionSessionItemState = 'pending' | 'waiting' | 'answer' | 'closed';
@@ -39,6 +40,8 @@ export type CircleQuestionSession = {
   phase: 'waiting' | 'answer' | 'summary';
   startedAt: number;
   endedAt: number | null;
+  /** When the current unanswered question opened on the tablet. */
+  questionActiveSince: number | null;
   block: QuickAnswerBlock;
   /** True only while the patient still has to accept the first question. */
   awaitingFirstAccept: boolean;
@@ -48,6 +51,8 @@ export type CircleQuestionSession = {
 type QuestionSessionItem = CircleQuestionSessionItem & {
   commandId: string;
   block: QuickAnswerBlock;
+  /** When this question opened on the tablet and started waiting for an answer. */
+  waitingSince?: number;
   /** A typed answer is still being translated into the Circle language. */
   answerPending?: boolean;
 };
@@ -146,6 +151,7 @@ function applyCommandToSession(
   let answerPending = item.answerPending;
   let endedAt: number | null = current.endedAt;
   let lastActivityAt = current.lastActivityAt;
+  let waitingSince = item.waitingSince;
   if (next.status === 'declined' || next.status === 'expired') {
     state = 'closed';
     answerPending = false;
@@ -153,6 +159,7 @@ function applyCommandToSession(
   } else if (next.status === 'acknowledged') {
     if (next.quickAnswerReplyAt == null) {
       state = 'waiting';
+      if (!waitingSince) waitingSince = Date.now();
     } else if (next.quickAnswerClosed) {
       state = 'closed';
       answer = '';
@@ -182,12 +189,13 @@ function applyCommandToSession(
     answer === item.answer &&
     answerOriginal === item.answerOriginal &&
     answerPending === item.answerPending &&
+    waitingSince === item.waitingSince &&
     endedAt === current.endedAt
   ) {
     return current;
   }
   const items = current.items.slice();
-  items[index] = { ...item, state, answer, answerOriginal, answerPending };
+  items[index] = { ...item, state, answer, answerOriginal, answerPending, waitingSince };
   return { ...current, items, endedAt, lastActivityAt };
 }
 
@@ -381,7 +389,12 @@ export function useCirclePatientRemoteCommand(
         const languages = languagesRef.current;
         const tabletQuestion =
           isQuestion && languages.circleLanguage !== languages.patientLanguage
-            ? await translateForAppLanguage(question, languages.circleLanguage, languages.patientLanguage, 160)
+            ? await translateForAppLanguage(
+                question,
+                languages.circleLanguage,
+                languages.patientLanguage,
+                QUICK_ANSWER_QUESTION_MAX,
+              )
             : question;
         const sent = await sendPatientRemoteCommand(db, {
           patientId,
@@ -488,8 +501,15 @@ export function useCirclePatientRemoteCommand(
   useEffect(() => {
     if (!session || session.endedAt != null) return;
     const last = session.items[session.items.length - 1];
-    if (!last || last.state !== 'answer') return;
-    const wait = Math.max(0, QUESTION_SESSION_IDLE_MS - (Date.now() - session.lastActivityAt));
+    if (!last) return;
+    const from =
+      last.state === 'answer'
+        ? session.lastActivityAt
+        : last.state === 'waiting'
+          ? last.waitingSince ?? session.lastActivityAt
+          : null;
+    if (from == null) return;
+    const wait = Math.max(0, QUESTION_SESSION_IDLE_MS - (Date.now() - from));
     const timer = window.setTimeout(() => endQuestionSession(), wait);
     return () => window.clearTimeout(timer);
   }, [session, endQuestionSession]);
@@ -550,6 +570,10 @@ export function useCirclePatientRemoteCommand(
             : 'answer',
         startedAt: session.startedAt,
         endedAt: session.endedAt,
+        questionActiveSince: (() => {
+          const last = session.items[session.items.length - 1];
+          return last?.state === 'waiting' ? last.waitingSince ?? null : null;
+        })(),
         block: session.items[session.items.length - 1]?.block ?? 'yesNo',
         awaitingFirstAccept:
           awaitingPatientResponse && session.items.length === 1 && session.items[0]?.state === 'pending',
