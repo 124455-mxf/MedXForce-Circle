@@ -51,7 +51,9 @@ export const visitCaptureScreenEnglish = {
   errorMicRequired: 'Microphone access is required to record the meeting.',
   errorNoAudio: 'No audio captured. Try again.',
   errorSaveLocalFailed: 'Could not save recording locally.',
-  errorProcessingFailed: 'Processing failed.',
+  errorProcessingFailed: 'The note could not be written. Please try again.',
+  errorServiceUnavailable:
+    'The recording service is not available right now. The recording is still saved. Please try again later.',
   errorShareFailed: 'Could not share with care team.',
 };
 
@@ -107,7 +109,9 @@ export const visitCaptureScreenGerman = {
   errorMicRequired: 'Mikrofonzugriff ist erforderlich, um das Meeting aufzunehmen.',
   errorNoAudio: 'Kein Audio aufgenommen. Bitte erneut versuchen.',
   errorSaveLocalFailed: 'Aufnahme konnte lokal nicht gespeichert werden.',
-  errorProcessingFailed: 'Verarbeitung fehlgeschlagen.',
+  errorProcessingFailed: 'Die Notiz konnte nicht geschrieben werden. Bitte versuchen Sie es erneut.',
+  errorServiceUnavailable:
+    'Der Aufnahmedienst ist gerade nicht erreichbar. Die Aufnahme bleibt gespeichert. Bitte versuchen Sie es später erneut.',
   errorShareFailed: 'Freigabe für das Pflegeteam fehlgeschlagen.',
 };
 
@@ -163,7 +167,9 @@ export const visitCaptureScreenSpanish = {
   errorMicRequired: 'Se requiere acceso al micrófono para grabar la reunión.',
   errorNoAudio: 'No se capturó audio. Inténtelo de nuevo.',
   errorSaveLocalFailed: 'No se pudo guardar la grabación localmente.',
-  errorProcessingFailed: 'Error en el procesamiento.',
+  errorProcessingFailed: 'No se pudo escribir la nota. Inténtelo de nuevo.',
+  errorServiceUnavailable:
+    'El servicio de grabación no está disponible ahora. La grabación sigue guardada. Inténtelo más tarde.',
   errorShareFailed: 'No se pudo compartir con el equipo de cuidados.',
 };
 
@@ -219,6 +225,8 @@ export const visitCaptureScreenPolish = {
   errorMicRequired: 'Do nagrania spotkania wymagany jest dostęp do mikrofonu.',
   errorNoAudio: 'Nie nagrano dźwięku. Spróbuj ponownie.',
   errorSaveLocalFailed: 'Nie udało się zapisać nagrania lokalnie.',
-  errorProcessingFailed: 'Przetwarzanie nie powiodło się.',
+  errorProcessingFailed: 'Nie udało się zapisać notatki. Spróbuj ponownie.',
+  errorServiceUnavailable:
+    'Usługa nagrywania jest teraz niedostępna. Nagranie pozostaje zapisane. Spróbuj później.',
   errorShareFailed: 'Nie udało się udostępnić zespołowi opieki.',
 };

@@ -11,6 +11,7 @@ import {
   type PatientAnalyticsSummary,
 } from '@medxforce/shared';
 import { generateVisitBrief } from '../services/visitBriefApi';
+import { isPublicAiErrorText } from '../lib/publicAiError';
 import {
   copyVisitBriefToClipboard,
   downloadVisitBriefHtml,
@@ -85,7 +86,8 @@ export function CircleCareCalendarVisitBriefPanel({
       });
       onBriefGenerated?.(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('visitBrief.generateError'));
+      const raw = err instanceof Error ? err.message : '';
+      setError(isPublicAiErrorText(raw) ? t('visitBrief.generateError') : raw || t('visitBrief.generateError'));
     } finally {
       setGenerating(false);
     }

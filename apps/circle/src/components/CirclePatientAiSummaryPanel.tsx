@@ -27,6 +27,7 @@ import {
   type PatientAiSummaryTrend,
 } from '../lib/patientAiSummary';
 import { generatePatientAiSummary } from '../services/clinicalReferenceUploadApi';
+import { isPublicAiErrorText } from '../lib/publicAiError';
 import { useCircleT, type CircleTranslator } from '../lib/circleI18nContext';
 import { treatmentPhaseLabelT } from '../lib/dashboardI18n';
 
@@ -444,8 +445,11 @@ export function CirclePatientAiSummaryPanel({ patientId }: { patientId: string }
       setSummary(next);
       setSummaryExpanded(true);
     } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
       setSummaryError(
-        err instanceof Error ? err.message : t('clinicalReferences.patientSummary.generateError'),
+        isPublicAiErrorText(raw)
+          ? t('clinicalReferences.patientSummary.generateError')
+          : raw || t('clinicalReferences.patientSummary.generateError'),
       );
     } finally {
       setSummaryLoading(false);

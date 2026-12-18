@@ -23,6 +23,7 @@ import {
   type VisitCaptureSession,
 } from '@medxforce/shared';
 import { cn } from '../lib/utils';
+import { visitCaptureFailureText, visitCaptureShareText } from '../lib/publicAiError';
 import { useCircleI18nContext } from '../lib/circleI18nContext';
 import {
   clearLocalVisitSegments,
@@ -266,11 +267,11 @@ export function VisitCaptureFlow({
       setSession(updated);
       setStep(updated.status === 'failed' ? 'failed' : 'preview');
       if (updated.status === 'failed') {
-        setError(updated.errorMessage ?? t('visitCapture.errorProcessingFailed'));
+        setError(visitCaptureFailureText(updated.errorMessage, t));
       }
     } catch (err) {
       setStep('failed');
-      setError(err instanceof Error ? err.message : t('visitCapture.errorProcessingFailed'));
+      setError(visitCaptureFailureText(err instanceof Error ? err.message : null, t));
     } finally {
       setBusy(false);
     }
@@ -286,7 +287,7 @@ export function VisitCaptureFlow({
       onPublished?.();
       setStep('done');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('visitCapture.errorShareFailed'));
+      setError(visitCaptureShareText(err instanceof Error ? err.message : null, t));
     } finally {
       setBusy(false);
     }
