@@ -1,7 +1,8 @@
 import type { CircleUiLanguage } from './circleLanguages';
 import { normalizeCircleUiLanguage } from './circleLanguages';
+import { isMedxforceApiConfigured, resolveMedxforceApiBase } from './medxforceApi';
+import { patientApiAuthHeaders } from './patientApiAuth';
 
-const CIRCLE_TRANSLATE_MODEL = 'gemini-2.5-flash';
 const liveTranslationCache = new Map<string, string>();
 const detectLanguageCache = new Map<string, CircleUiLanguage | null>();
 
@@ -10,36 +11,22 @@ function cacheKey(text: string, language: CircleUiLanguage): string {
 }
 
 export function isCirclePatientMessageTranslateAvailable(): boolean {
-  return Boolean(import.meta.env.VITE_GEMINI_API_KEY);
+  return isMedxforceApiConfigured();
 }
 
-async function callGeminiTextPrompt(prompt: string, signal?: AbortSignal): Promise<string | null> {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-  if (!apiKey) return null;
-
+async function postPatientAi<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T | null> {
+  const base = resolveMedxforceApiBase();
+  const headers = await patientApiAuthHeaders();
+  if (!base || !headers) return null;
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${CIRCLE_TRANSLATE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.1 },
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      console.warn('[circlePatientMessageTranslate] API error', response.status);
-      return null;
-    }
-
-    const body = (await response.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return body.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+    const response = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as T;
   } catch (err) {
     console.warn('[circlePatientMessageTranslate]', err);
     return null;
@@ -54,14 +41,11 @@ export async function detectTypedTextLanguage(text: string): Promise<CircleUiLan
   const cached = detectLanguageCache.get(trimmed);
   if (cached !== undefined) return cached;
 
-  const raw = await callGeminiTextPrompt(
-    `Detect the language of this message.
-Return ONLY one word: English, German, Spanish, or Polish.
-If uncertain, return Unknown.
-
-MESSAGE:
-"${trimmed}"`,
+  const detectedBody = await postPatientAi<{ language?: string }>(
+    '/api/communication/detect-language',
+    { text: trimmed, fallbackLanguage: 'English' },
   );
+  const raw = detectedBody?.language?.trim() || '';
 
   if (!raw || raw === 'Unknown') {
     detectLanguageCache.set(trimmed, null);
@@ -101,25 +85,17 @@ export async function translateForAppLanguage(
   const key = cacheKey(trimmed, targetLanguage);
   const cached = liveTranslationCache.get(key);
   if (cached) return clipTranslatedText(cached, maxLength);
-  if (!import.meta.env.VITE_GEMINI_API_KEY) return clipTranslatedText(trimmed, maxLength);
+  if (!isMedxforceApiConfigured()) return clipTranslatedText(trimmed, maxLength);
 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
-    const translated = await callGeminiTextPrompt(
-      `You are a professional medical translator.
-Translate the following text into ${targetLanguage}.
-
-TEXT:
-"${trimmed}"
-
-RULES:
-1. Return ONLY the translated text.
-2. No preamble or quotes.
-3. If the text is already in ${targetLanguage}, return it unchanged.
-4. Keep names, numbers, and emoji as they are.`,
+    const translatedBody = await postPatientAi<{ translated?: string }>(
+      '/api/communication/translate-to',
+      { text: trimmed, targetLanguage },
       controller.signal,
     );
+    const translated = translatedBody?.translated?.trim() || null;
     if (!translated) return clipTranslatedText(trimmed, maxLength);
     let result = translated;
     if (
@@ -157,22 +133,14 @@ export async function translatePatientMessageForViewer(
   const detected = await detectTypedTextLanguage(trimmed);
   if (detected === viewerLanguage) return trimmed;
 
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-  if (!apiKey) return trimmed;
+  if (!isMedxforceApiConfigured()) return trimmed;
 
   try {
-    const translated = await callGeminiTextPrompt(
-      `You are a professional medical translator.
-Translate the following message into ${viewerLanguage}.
-
-MESSAGE:
-"${trimmed}"
-
-RULES:
-1. Return ONLY the translated text.
-2. No preamble or quotes.
-3. If already in ${viewerLanguage}, return unchanged.`,
-    );
+    const translatedBody = await postPatientAi<{ translated?: string }>('/api/communication/translate-to', {
+      text: trimmed,
+      targetLanguage: viewerLanguage,
+    });
+    const translated = translatedBody?.translated?.trim() || null;
     if (!translated) return trimmed;
 
     let result = translated;
