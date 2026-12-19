@@ -21,6 +21,7 @@ export function CircleDropInTranscriptMessage({
   className,
   t,
   disableTruncate = false,
+  hideTitle = false,
   patientLanguage,
   showPatientLanguagePill = false,
 }: {
@@ -30,6 +31,8 @@ export function CircleDropInTranscriptMessage({
   className?: string;
   t: CircleTranslator;
   disableTruncate?: boolean;
+  /** The screen header already shows the conversation title. */
+  hideTitle?: boolean;
   patientLanguage?: string | null;
   showPatientLanguagePill?: boolean;
 }) {
@@ -102,6 +105,7 @@ export function CircleDropInTranscriptMessage({
         text={showOriginal ? resolved.originalText : resolved.displayText}
         className={className}
         disableTruncate={disableTruncate}
+        hideTitle={hideTitle}
       />
     );
   }
@@ -126,6 +130,7 @@ export function CircleDropInTranscriptMessage({
         parsed={displayParsed ?? originalParsed}
         className={className}
         disableTruncate={disableTruncate}
+        hideTitle={hideTitle}
       />
 
       {hasTranslation ? (

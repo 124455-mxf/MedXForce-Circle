@@ -8,17 +8,20 @@ import {
 } from '../lib/circlePostBodyPreview';
 import { CircleExpandablePostToggle } from './CircleExpandablePostToggle';
 import { CircleMessageBodyPreview } from './CircleMessageBodyPreview';
+import { CircleVisitMetaGrid } from './CircleVisitNoteLayout';
 
 export function CircleDropInTranscriptView({
   text,
   parsed: parsedProp,
   className,
   disableTruncate = false,
+  hideTitle = false,
 }: {
   text?: string;
   parsed?: DropInTranscriptParsed | null;
   className?: string;
   disableTruncate?: boolean;
+  hideTitle?: boolean;
 }) {
   const parsed = parsedProp ?? (text ? parseDropInTranscriptText(text) : null);
 
@@ -39,24 +42,20 @@ export function CircleDropInTranscriptView({
       parsed={parsed}
       className={className}
       disableTruncate={disableTruncate}
+      hideTitle={hideTitle}
     />
   );
 }
 
 function DropInMetadataBlock({ metadata }: { metadata: DropInTranscriptParsed['metadata'] }) {
-  if (metadata.length === 0) return null;
-  return (
-    <dl className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 space-y-1.5">
-      {metadata.map((row, index) => (
-        <div key={`${row.label}-${index}`} className="flex flex-wrap gap-x-1.5 text-xs leading-snug">
-          {row.label ? (
-            <dt className="font-bold text-slate-500 shrink-0">{row.label}</dt>
-          ) : null}
-          <dd className="text-slate-700 font-medium min-w-0">{row.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const cells = metadata
+    .map((row) => ({
+      label: row.label.replace(/:\s*$/, '').trim(),
+      value: row.value.trim(),
+    }))
+    .filter((row) => row.label && row.value);
+  if (cells.length === 0) return null;
+  return <CircleVisitMetaGrid cells={cells} />;
 }
 
 function DropInUtteranceCard({
@@ -85,10 +84,12 @@ function CircleDropInTranscriptStructuredView({
   parsed,
   className,
   disableTruncate = false,
+  hideTitle = false,
 }: {
   parsed: DropInTranscriptParsed;
   className?: string;
   disableTruncate?: boolean;
+  hideTitle?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const needsTruncate = useMemo(
@@ -107,10 +108,14 @@ function CircleDropInTranscriptStructuredView({
     setExpanded(false);
   }, [parsed, disableTruncate]);
 
+  const showTitle = !hideTitle && !disableTruncate;
+
   if (needsTruncate && !expanded) {
     return (
       <div className={cn('space-y-3', className)}>
-        <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.titleLine}</p>
+        {showTitle ? (
+          <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.titleLine}</p>
+        ) : null}
         <DropInMetadataBlock metadata={parsed.metadata} />
         {previewUtterance ? (
           <DropInUtteranceCard speaker={previewUtterance.speaker} text={previewUtteranceText} />
@@ -122,7 +127,9 @@ function CircleDropInTranscriptStructuredView({
 
   return (
     <div className={cn('space-y-3', className)}>
-      <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.titleLine}</p>
+      {showTitle ? (
+        <p className="text-sm font-bold text-slate-900 leading-snug">{parsed.titleLine}</p>
+      ) : null}
       <DropInMetadataBlock metadata={parsed.metadata} />
 
       {parsed.utterances.length > 0 ? (

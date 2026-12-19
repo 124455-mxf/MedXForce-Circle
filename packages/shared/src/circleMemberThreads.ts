@@ -12,6 +12,7 @@ import type { CircleMemberRole } from './patientPermissions';
 import { isDropInThreadPost } from './dropIn';
 import { isVisitCaptureThreadPost } from './visitCapture';
 import { isAppointmentInviteThreadPost } from './careCalendarInvite';
+import { QUICK_ANSWER_QUESTION_MAX } from './patientRemoteCommands';
 
 /** Author or proxy may delete for everyone within this window (unless someone responded). */
 export const CIRCLE_THREAD_POST_DELETE_WINDOW_MS = 30 * 60 * 1000;
@@ -19,10 +20,57 @@ export const CIRCLE_THREAD_POST_DELETE_WINDOW_MS = 30 * 60 * 1000;
 /** All-to-all circle member threads (not patient ↔ member messaging). */
 export type CircleMemberThreadKind = 'open' | 'restricted';
 
+export type DoctorVisitCircleLine = {
+  /** Question text, `check_in`, or an assessment id. Doctor’s wording. */
+  title: string;
+  answer: string;
+  /** Question as the tablet showed it, when that differs. */
+  patientTitle?: string;
+  /** Answer as the patient gave it, when that differs. */
+  patientAnswer?: string;
+};
+
+export type DoctorVisitCircleNote = {
+  doctorName: string;
+  connectedAt: number;
+  endedAt: number;
+  lines: DoctorVisitCircleLine[];
+  /** Language the doctor picked. */
+  doctorLanguage?: 'English' | 'German' | 'Spanish' | 'Polish';
+  /** Patient app language. */
+  patientLanguage?: 'English' | 'German' | 'Spanish' | 'Polish';
+};
+
+export function isDoctorVisitThreadPost(post: { postKind?: string }): boolean {
+  return post.postKind === 'doctor_visit';
+}
+
+export type QuestionSessionCircleLine = {
+  question: string;
+  answer: string;
+  /** The patient’s typed words, when `answer` was translated for the person who asked. */
+  originalAnswer?: string;
+};
+
+export type QuestionSessionCircleNote = {
+  askedByName: string;
+  startedAt: number;
+  endedAt: number;
+  lines: QuestionSessionCircleLine[];
+};
+
+export function isQuestionSessionThreadPost(post: { postKind?: string }): boolean {
+  return post.postKind === 'question_session';
+}
+
 export type CircleMemberThreadPostTranslation = {
   language: string;
   text: string;
   isAuto?: boolean;
+  /** Poll option labels in this language, aligned by index with `pollOptions`. */
+  pollOptions?: string[];
+  /** Poll description in this language. */
+  pollDescription?: string;
 };
 
 export interface CircleMemberThreadPost {
@@ -37,7 +85,19 @@ export interface CircleMemberThreadPost {
   translations?: CircleMemberThreadPostTranslation[];
   /** Set when another member posts after this one — blocks delete-for-everyone. */
   respondLocked?: boolean;
-  postKind?: 'discussion' | 'announcement' | 'visit_capture' | 'drop_in' | 'appointment_invite';
+  postKind?:
+    | 'discussion'
+    | 'announcement'
+    | 'visit_capture'
+    | 'doctor_visit'
+    | 'question_session'
+    | 'drop_in'
+    | 'appointment_invite'
+    | 'poll';
+  /** Bedside doctor visit note. Shown in Meeting captures, separate from a recording. */
+  doctorVisit?: DoctorVisitCircleNote;
+  /** Circle question session. Shown with meetings and visits. */
+  questionSession?: QuestionSessionCircleNote;
   visitCaptureId?: string;
   careCalendarEntryId?: string;
   inviteTargetUids?: string[];
@@ -47,6 +107,22 @@ export interface CircleMemberThreadPost {
   lastReplyAuthorUid?: string;
   lastReplyAuthorName?: string;
   lastReplyPreviewText?: string;
+  pollOptions?: string[];
+  /** Optional explanation of why the poll is being asked. */
+  pollDescription?: string;
+  pollClosedAt?: number;
+  /** Scheduled close time (epoch ms). Voting stops at or after this instant. */
+  pollClosesAt?: number;
+  /** Number of distinct voters. Used to lock option edits after the first vote. */
+  pollVoteCount?: number;
+}
+
+function parseTranslationPollOptions(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = raw.slice(0, 5).map((item) =>
+    typeof item === 'string' ? item.trim().slice(0, 80) : '',
+  );
+  return out.some((label) => label.length > 0) ? out : undefined;
 }
 
 function parseCircleMemberThreadPostTranslations(
@@ -54,20 +130,22 @@ function parseCircleMemberThreadPostTranslations(
 ): CircleMemberThreadPostTranslation[] | undefined {
   const raw = data.translations;
   if (!Array.isArray(raw)) return undefined;
-  const parsed = raw
-    .map((entry) => {
-      if (!entry || typeof entry !== 'object') return null;
-      const row = entry as Record<string, unknown>;
-      const language = typeof row.language === 'string' ? row.language.trim() : '';
-      const text = typeof row.text === 'string' ? row.text.trim() : '';
-      if (!language || !text) return null;
-      return {
-        language,
-        text,
-        ...(row.isAuto === true ? { isAuto: true as const } : {}),
-      };
-    })
-    .filter((entry): entry is CircleMemberThreadPostTranslation => entry !== null);
+  const parsed: CircleMemberThreadPostTranslation[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const row = entry as Record<string, unknown>;
+    const language = typeof row.language === 'string' ? row.language.trim() : '';
+    const text = typeof row.text === 'string' ? row.text.trim() : '';
+    if (!language || !text) continue;
+    const item: CircleMemberThreadPostTranslation = { language, text };
+    if (row.isAuto === true) item.isAuto = true;
+    const pollOptions = parseTranslationPollOptions(row.pollOptions);
+    if (pollOptions) item.pollOptions = pollOptions;
+    const pollDescription =
+      typeof row.pollDescription === 'string' ? row.pollDescription.trim().slice(0, 1000) : '';
+    if (pollDescription) item.pollDescription = pollDescription;
+    parsed.push(item);
+  }
   return parsed.length > 0 ? parsed : undefined;
 }
 
@@ -109,6 +187,11 @@ const PERSONAL_CIRCLE_DROP_IN_ROLES = new Set<CircleMemberRole>([
   'friend',
   'facility_staff',
 ]);
+
+/** Family, friends, and facility staff start drop-in from Everybody, not Care team. */
+export function canStartDropInFromOpenThread(role: string): boolean {
+  return PERSONAL_CIRCLE_DROP_IN_ROLES.has(role as CircleMemberRole);
+}
 
 /** Where a drop-in transcript belongs based on who joined the live chat. */
 export function circleMemberThreadKindsForDropInShare(
@@ -204,7 +287,7 @@ export async function resolveCircleThreadAudienceUids(
 }
 
 export function circleMemberThreadLabel(kind: CircleMemberThreadKind): string {
-  return kind === 'open' ? 'Circle conversation' : 'Care coordination';
+  return kind === 'open' ? 'Everybody' : 'Care team';
 }
 
 export function circleMemberThreadDescription(kind: CircleMemberThreadKind): string {
@@ -238,7 +321,14 @@ export function circleThreadPostBoldTitleLine(post: {
   text: string;
   postKind?: string;
 }): boolean {
-  return isVisitCaptureThreadPost(post) || isDropInThreadPost(post) || isAppointmentInviteThreadPost(post);
+  return (
+    isVisitCaptureThreadPost(post) ||
+    isDoctorVisitThreadPost(post) ||
+    isQuestionSessionThreadPost(post) ||
+    isDropInThreadPost(post) ||
+    isAppointmentInviteThreadPost(post) ||
+    post.postKind === 'poll'
+  );
 }
 
 export function isAnnouncementThreadPost(post: { postKind?: string }): boolean {
@@ -252,13 +342,15 @@ export function isDiscussionThreadPost(post: {
 }): boolean {
   if (
     isVisitCaptureThreadPost(post)
+    || isDoctorVisitThreadPost(post)
+    || isQuestionSessionThreadPost(post)
     || isDropInThreadPost(post)
     || isAppointmentInviteThreadPost(post)
     || isAnnouncementThreadPost(post)
   ) {
     return false;
   }
-  return post.postKind === 'discussion' || !post.postKind;
+  return post.postKind === 'discussion' || post.postKind === 'poll' || !post.postKind;
 }
 
 /** Proxies and caregivers may post one-way announcements. */
@@ -294,15 +386,23 @@ export function parseCircleMemberThreadPost(
     postKind:
       data.postKind === 'visit_capture'
         ? 'visit_capture'
+        : data.postKind === 'doctor_visit'
+          ? 'doctor_visit'
+        : data.postKind === 'question_session'
+          ? 'question_session'
         : data.postKind === 'drop_in'
           ? 'drop_in'
           : data.postKind === 'announcement'
             ? 'announcement'
             : data.postKind === 'appointment_invite'
               ? 'appointment_invite'
-              : data.postKind === 'discussion'
-                ? 'discussion'
+            : data.postKind === 'discussion'
+              ? 'discussion'
+              : data.postKind === 'poll'
+                ? 'poll'
                 : undefined,
+    doctorVisit: parseDoctorVisitCircleNote(data.doctorVisit),
+    questionSession: parseQuestionSessionCircleNote(data.questionSession),
     visitCaptureId: data.visitCaptureId ? String(data.visitCaptureId) : undefined,
     careCalendarEntryId: data.careCalendarEntryId ? String(data.careCalendarEntryId) : undefined,
     inviteTargetUids: Array.isArray(data.inviteTargetUids)
@@ -319,7 +419,133 @@ export function parseCircleMemberThreadPost(
       typeof data.lastReplyAuthorName === 'string' ? data.lastReplyAuthorName : undefined,
     lastReplyPreviewText:
       typeof data.lastReplyPreviewText === 'string' ? data.lastReplyPreviewText : undefined,
+    pollOptions: parseCirclePollOptionsFromData(data),
+    pollDescription: parsePollDescription(data.pollDescription),
+    pollClosedAt:
+      typeof data.pollClosedAt === 'number' && data.pollClosedAt > 0 ? data.pollClosedAt : undefined,
+    pollClosesAt:
+      typeof data.pollClosesAt === 'number' && data.pollClosesAt > 0 ? data.pollClosesAt : undefined,
+    pollVoteCount:
+      typeof data.pollVoteCount === 'number' && data.pollVoteCount >= 0
+        ? data.pollVoteCount
+        : undefined,
   };
+}
+
+function parseQuestionSessionCircleNote(raw: unknown): QuestionSessionCircleNote | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const note = raw as {
+    askedByName?: unknown;
+    startedAt?: unknown;
+    endedAt?: unknown;
+    lines?: unknown;
+  };
+  const askedByName = typeof note.askedByName === 'string' ? note.askedByName.trim().slice(0, 200) : '';
+  const startedAt = Number(note.startedAt);
+  const endedAt = Number(note.endedAt);
+  if (!askedByName || !Number.isFinite(startedAt) || !Number.isFinite(endedAt)) return undefined;
+  const lines = Array.isArray(note.lines)
+    ? note.lines.slice(0, 20).flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const line = item as { question?: unknown; answer?: unknown; originalAnswer?: unknown };
+        const question = typeof line.question === 'string' ? line.question.trim().slice(0, QUICK_ANSWER_QUESTION_MAX) : '';
+        const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
+        const originalAnswer =
+          typeof line.originalAnswer === 'string' ? line.originalAnswer.trim().slice(0, 500) : '';
+        if (!question) return [];
+        return [
+          {
+            question,
+            answer,
+            ...(originalAnswer && originalAnswer !== answer ? { originalAnswer } : {}),
+          },
+        ];
+      })
+    : [];
+  if (!lines.length) return undefined;
+  return { askedByName, startedAt, endedAt, lines };
+}
+
+function parseDoctorVisitCircleNote(raw: unknown): DoctorVisitCircleNote | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const note = raw as {
+    doctorName?: unknown;
+    connectedAt?: unknown;
+    endedAt?: unknown;
+    lines?: unknown;
+    doctorLanguage?: unknown;
+    patientLanguage?: unknown;
+  };
+  const doctorName = typeof note.doctorName === 'string' ? note.doctorName.trim().slice(0, 80) : '';
+  const connectedAt = Number(note.connectedAt);
+  const endedAt = Number(note.endedAt);
+  if (!doctorName || !Number.isFinite(connectedAt) || !Number.isFinite(endedAt)) return undefined;
+  const language = (value: unknown) =>
+    value === 'German' || value === 'Spanish' || value === 'Polish' || value === 'English' ? value : undefined;
+  const lines = Array.isArray(note.lines)
+    ? note.lines.slice(0, 40).flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const line = item as {
+          title?: unknown;
+          answer?: unknown;
+          patientTitle?: unknown;
+          patientAnswer?: unknown;
+        };
+        const title = typeof line.title === 'string' ? line.title.trim().slice(0, 200) : '';
+        const answer = typeof line.answer === 'string' ? line.answer.trim().slice(0, 500) : '';
+        const patientTitle = typeof line.patientTitle === 'string' ? line.patientTitle.trim().slice(0, 200) : '';
+        const patientAnswer = typeof line.patientAnswer === 'string' ? line.patientAnswer.trim().slice(0, 500) : '';
+        if (!title && !answer) return [];
+        return [
+          {
+            title,
+            answer,
+            ...(patientTitle && patientTitle !== title ? { patientTitle } : {}),
+            ...(patientAnswer && patientAnswer !== answer ? { patientAnswer } : {}),
+          },
+        ];
+      })
+    : [];
+  return {
+    doctorName,
+    connectedAt,
+    endedAt,
+    lines,
+    ...(language(note.doctorLanguage) ? { doctorLanguage: language(note.doctorLanguage) } : {}),
+    ...(language(note.patientLanguage) ? { patientLanguage: language(note.patientLanguage) } : {}),
+  };
+}
+
+function parsePollDescription(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 1000);
+  return trimmed || undefined;
+}
+
+function parseCirclePollOptionsFromData(data: Record<string, unknown>): string[] | undefined {
+  const options = Array.isArray(data.pollOptions)
+    ? data.pollOptions
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean)
+        .map((item) => item.slice(0, 80))
+        .slice(0, 5)
+    : [];
+  return options.length >= 2 ? options : undefined;
+}
+
+function sanitizeCreatePollOptions(options: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of options) {
+    const label = raw.trim().slice(0, 80);
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+    if (out.length >= 5) break;
+  }
+  return out;
 }
 
 export function isWithinCircleThreadDeleteWindow(createdAt: number, now = Date.now()): boolean {
@@ -355,8 +581,11 @@ export async function createCircleMemberThreadPost(
     authorRole: CircleMemberRole;
     text: string;
     translations?: CircleMemberThreadPostTranslation[];
-    postKind?: 'discussion' | 'announcement' | 'visit_capture' | 'drop_in';
+    postKind?: 'discussion' | 'announcement' | 'visit_capture' | 'drop_in' | 'poll';
     visitCaptureId?: string;
+    pollOptions?: string[];
+    pollDescription?: string;
+    pollClosesAt?: number;
   },
 ): Promise<string> {
   const body = params.text.trim();
@@ -365,6 +594,10 @@ export async function createCircleMemberThreadPost(
   const kind = params.postKind ?? 'discussion';
   if (kind === 'announcement' && !canPostCircleAnnouncement(params.authorRole)) {
     throw new Error('Only proxies and caregivers can post announcements.');
+  }
+  const pollOptions = sanitizeCreatePollOptions(params.pollOptions ?? []);
+  if (kind === 'poll' && pollOptions.length < 2) {
+    throw new Error('Add at least two poll options.');
   }
 
   const now = Date.now();
@@ -380,6 +613,7 @@ export async function createCircleMemberThreadPost(
     }
   }
 
+  const pollDescription = kind === 'poll' ? parsePollDescription(params.pollDescription) : undefined;
   const postRef = doc(col);
   batch.set(postRef, {
     patientId: params.patientId,
@@ -393,6 +627,11 @@ export async function createCircleMemberThreadPost(
     postKind: kind,
     ...(params.translations?.length ? { translations: params.translations } : {}),
     ...(params.visitCaptureId ? { visitCaptureId: params.visitCaptureId } : {}),
+    ...(pollOptions.length >= 2 ? { pollOptions, pollVoteCount: 0 } : {}),
+    ...(pollDescription ? { pollDescription } : {}),
+    ...(typeof params.pollClosesAt === 'number' && params.pollClosesAt > now
+      ? { pollClosesAt: params.pollClosesAt }
+      : {}),
   });
 
   await batch.commit();

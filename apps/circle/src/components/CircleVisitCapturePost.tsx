@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { Firestore } from 'firebase/firestore';
 import { Languages, Loader2 } from 'lucide-react';
 import { parseVisitCapturePostText } from '@medxforce/shared';
+import { CircleVisitCaptureAppointmentChip } from './CircleVisitCaptureAppointmentChip';
 import {
   CircleVisitCapturePostFallback,
   CircleVisitCapturePostView,
@@ -13,7 +15,20 @@ import {
   isCirclePatientMessageTranslateAvailable,
 } from '../lib/circlePatientMessageTranslate';
 import { translateVisitCaptureParsedForViewer } from '../lib/visitCaptureTranslateDisplay';
+import { visitCaptureStartedByLineWithName } from '../lib/circleReplySenderDisplay';
 import { cn } from '../lib/utils';
+
+function recordedByFacts(
+  recordedBy: string,
+  displayName?: string,
+): { name: string; role: string } {
+  const roleMatch = recordedBy.match(/^(.*)\s+\(([^)]+)\)\s*$/);
+  const rawName = (roleMatch?.[1] ?? recordedBy).trim();
+  const role = roleMatch?.[2]?.trim() ?? '';
+  const preferred = displayName?.trim();
+  const name = preferred && rawName && rawName !== preferred ? preferred : rawName;
+  return { name, role };
+}
 
 /** Visit capture posts — structured sections; headline + analysis in the Circle UI language. */
 export function CircleVisitCapturePost({
@@ -24,6 +39,12 @@ export function CircleVisitCapturePost({
   disableTruncate = false,
   patientLanguage,
   showPatientLanguagePill = false,
+  capturedByDisplayName,
+  createdAt,
+  db,
+  patientId,
+  careCalendarEntryId,
+  onOpenAppointment,
 }: {
   text: string;
   translations?: StoredMessageTranslation[];
@@ -32,6 +53,12 @@ export function CircleVisitCapturePost({
   disableTruncate?: boolean;
   patientLanguage?: string | null;
   showPatientLanguagePill?: boolean;
+  capturedByDisplayName?: string;
+  createdAt?: number;
+  db?: Firestore;
+  patientId?: string;
+  careCalendarEntryId?: string | null;
+  onOpenAppointment?: (entryId: string, dateKey: string) => void;
 }) {
   const resolved = useMemo(
     () => resolveStoredMessageText({ text, translations }, viewerLanguage),
@@ -104,6 +131,45 @@ export function CircleVisitCapturePost({
     return originalParsed;
   }, [originalParsed, showOriginal, storedTranslatedParsed, liveParsed]);
 
+  const viewParsed = useMemo(() => {
+    if (!displayParsed) return null;
+    const heading = t('circle.meetingCaptureHeading', { date: displayParsed.dateLabel });
+    const startedByLine = capturedByDisplayName
+      ? visitCaptureStartedByLineWithName(
+          displayParsed.startedByLine,
+          displayParsed.recordedBy,
+          capturedByDisplayName,
+        )
+      : displayParsed.startedByLine;
+    return { ...displayParsed, heading, startedByLine };
+  }, [capturedByDisplayName, displayParsed, t]);
+
+  const metaCells = useMemo(() => {
+    if (!displayParsed) return [];
+    const facts = recordedByFacts(displayParsed.recordedBy, capturedByDisplayName);
+    const when = createdAt && createdAt > 0 ? new Date(createdAt) : null;
+    return [
+      facts.name ? { label: t('circle.visitMetaRecordedBy'), value: facts.name } : null,
+      facts.role ? { label: t('circle.visitMetaRole'), value: facts.role } : null,
+      when
+        ? {
+            label: t('circle.visitMetaDate'),
+            value: when.toLocaleDateString(viewerLanguage, {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+          }
+        : null,
+      when
+        ? {
+            label: t('circle.visitMetaTime'),
+            value: when.toLocaleTimeString(viewerLanguage, { hour: 'numeric', minute: '2-digit' }),
+          }
+        : null,
+    ].filter((cell): cell is { label: string; value: string } => cell != null);
+  }, [capturedByDisplayName, createdAt, displayParsed, t, viewerLanguage]);
+
   const hasTranslation = resolved.hasTranslation || liveDiffers;
   const fallbackText = showOriginal ? resolved.originalText : resolved.displayText;
 
@@ -116,6 +182,16 @@ export function CircleVisitCapturePost({
         />
       ) : null}
 
+      {db && patientId && careCalendarEntryId?.trim() ? (
+        <CircleVisitCaptureAppointmentChip
+          db={db}
+          patientId={patientId}
+          entryId={careCalendarEntryId}
+          t={t}
+          onOpen={onOpenAppointment}
+        />
+      ) : null}
+
       {isTranslating && !showOriginal ? (
         <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
           <Loader2 size={12} className="animate-spin shrink-0" aria-hidden />
@@ -123,11 +199,12 @@ export function CircleVisitCapturePost({
         </p>
       ) : null}
 
-      {displayParsed ? (
+      {viewParsed ? (
         <CircleVisitCapturePostView
-          parsed={displayParsed}
+          parsed={viewParsed}
           className="text-slate-700 font-medium"
           t={t}
+          metaCells={metaCells}
           disableTruncate={disableTruncate}
         />
       ) : (
