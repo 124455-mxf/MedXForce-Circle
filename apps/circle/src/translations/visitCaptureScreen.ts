@@ -14,6 +14,9 @@ export const visitCaptureScreenEnglish = {
     'Set VITE_MEDXFORCE_API_URL in the Circle app env (patient server URL) to enable meeting recording.',
   consentLabel:
     'Everyone in the room has been informed that this conversation will be recorded and shared with the Care Coordination team.',
+  practiceTitle: 'A good practice is to say who is in the room, and why you are meeting.',
+  practiceExample: 'For example: This is Anita with Dr. Lee, to talk about today’s cough.',
+  micQuiet: 'The microphone is not picking up voices. Move closer, or check that the mic is on.',
   startCapture: 'Start recording',
   segmentsLabel: 'Segments',
   segmentsSaved: '{{count}} saved',
@@ -75,6 +78,10 @@ export const visitCaptureScreenGerman = {
     'Setzen Sie VITE_MEDXFORCE_API_URL in der Circle-App-Umgebung (Patienten-Server-URL), um Meeting-Aufnahmen zu aktivieren.',
   consentLabel:
     'Alle Anwesenden wurden informiert, dass dieses Gespräch aufgenommen und mit dem Pflegekoordinationsteam geteilt wird.',
+  practiceTitle: 'Eine gute Praxis ist, zu sagen, wer im Raum ist und warum Sie sich treffen.',
+  practiceExample: 'Zum Beispiel: Hier ist Anita mit Dr. Lee, um über den Husten von heute zu sprechen.',
+  micQuiet:
+    'Das Mikrofon nimmt keine Stimmen auf. Gehen Sie näher heran, oder prüfen Sie, ob das Mikrofon eingeschaltet ist.',
   startCapture: 'Aufnahme starten',
   segmentsLabel: 'Segmente',
   segmentsSaved: '{{count}} gespeichert',
@@ -137,6 +144,9 @@ export const visitCaptureScreenSpanish = {
     'Configure VITE_MEDXFORCE_API_URL en el entorno de la app Circle (URL del servidor del paciente) para habilitar la grabación de reuniones.',
   consentLabel:
     'Se ha informado a todos en la sala de que esta conversación será grabada y compartida con el equipo de coordinación de cuidados.',
+  practiceTitle: 'Una buena práctica es decir quién está en la sala y por qué se reúnen.',
+  practiceExample: 'Por ejemplo: Soy Anita con el Dr. Lee, para hablar de la tos de hoy.',
+  micQuiet: 'El micrófono no capta voces. Acérquese, o compruebe que el micrófono está encendido.',
   startCapture: 'Iniciar grabación',
   segmentsLabel: 'Segmentos',
   segmentsSaved: '{{count}} guardados',
@@ -199,6 +209,9 @@ export const visitCaptureScreenPolish = {
     'Ustaw VITE_MEDXFORCE_API_URL w środowisku aplikacji Circle (URL serwera pacjenta), aby włączyć nagrywanie spotkań.',
   consentLabel:
     'Wszyscy obecni zostali poinformowani, że ta rozmowa będzie nagrywana i udostępniona zespołowi koordynacji opieki.',
+  practiceTitle: 'Dobrą praktyką jest powiedzieć, kto jest w pokoju i dlaczego się spotykacie.',
+  practiceExample: 'Na przykład: Tu Anita z dr. Lee, żeby porozmawiać o dzisiejszym kaszlu.',
+  micQuiet: 'Mikrofon nie wychwytuje głosów. Podejdź bliżej albo sprawdź, czy mikrofon jest włączony.',
   startCapture: 'Rozpocznij nagrywanie',
   segmentsLabel: 'Segmenty',
   segmentsSaved: 'Zapisano: {{count}}',

@@ -66,6 +66,88 @@ function formatElapsed(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+const MIC_QUIET_WARN_MS = 15_000;
+const MIC_QUIET_RMS = 6;
+
+/** Opens the audio graph during the click, then watches the live stream for near-silence. */
+function beginMicrophoneWatch(onQuietChange: (quiet: boolean) => void): {
+  attach: (stream: MediaStream) => boolean;
+  stop: () => void;
+} {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return { attach: () => true, stop: () => {} };
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioCtx();
+  } catch {
+    return { attach: () => true, stop: () => {} };
+  }
+  void ctx.resume();
+  let source: MediaStreamAudioSourceNode | null = null;
+  let analyser: AnalyserNode | null = null;
+  let timer: number | null = null;
+  let stopped = false;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (timer != null) window.clearInterval(timer);
+    timer = null;
+    try {
+      source?.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+    try {
+      analyser?.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+    void ctx.close();
+  };
+
+  const attach = (stream: MediaStream) => {
+    if (stopped) return false;
+    source = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    source.connect(analyser);
+    const node = analyser;
+    const samples = new Uint8Array(node.fftSize);
+    let quietSince: number | null = null;
+    let quiet = false;
+    timer = window.setInterval(() => {
+      node.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (let i = 0; i < samples.length; i += 1) {
+        const sample = samples[i]! - 128;
+        sum += sample * sample;
+      }
+      const rms = Math.sqrt(sum / samples.length);
+      const now = Date.now();
+      if (rms >= MIC_QUIET_RMS) {
+        quietSince = null;
+        if (quiet) {
+          quiet = false;
+          onQuietChange(false);
+        }
+        return;
+      }
+      if (quietSince == null) quietSince = now;
+      if (!quiet && now - quietSince >= MIC_QUIET_WARN_MS) {
+        quiet = true;
+        onQuietChange(true);
+      }
+    }, 250);
+    return true;
+  };
+
+  return { attach, stop };
+}
+
 export function VisitCaptureFlow({
   open,
   onClose,
@@ -83,6 +165,7 @@ export function VisitCaptureFlow({
   const [segmentCount, setSegmentCount] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [micQuiet, setMicQuiet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -92,8 +175,11 @@ export function VisitCaptureFlow({
   const segmentStartRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const patientIdWhenOpenedRef = useRef<string | null>(null);
+  const levelWatchStopRef = useRef<(() => void) | null>(null);
 
   const releaseMedia = useCallback(() => {
+    levelWatchStopRef.current?.();
+    levelWatchStopRef.current = null;
     if (timerRef.current) window.clearInterval(timerRef.current);
     timerRef.current = null;
     const recorder = mediaRecorderRef.current;
@@ -116,6 +202,7 @@ export function VisitCaptureFlow({
     setSegmentCount(0);
     setIsRecording(false);
     setElapsedMs(0);
+    setMicQuiet(false);
     setError(null);
     setBusy(false);
     chunksRef.current = [];
@@ -180,8 +267,18 @@ export function VisitCaptureFlow({
   const startRecording = async () => {
     if (!session || isRecording) return;
     setError(null);
+    setMicQuiet(false);
+    levelWatchStopRef.current?.();
+    const levelWatch = beginMicrophoneWatch(setMicQuiet);
+    levelWatchStopRef.current = levelWatch.stop;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!levelWatch.attach(stream)) {
+        stream.getTracks().forEach((track) => track.stop());
+        levelWatch.stop();
+        if (levelWatchStopRef.current === levelWatch.stop) levelWatchStopRef.current = null;
+        return;
+      }
       streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
@@ -194,6 +291,8 @@ export function VisitCaptureFlow({
       setElapsedMs(0);
       startTimer();
     } catch {
+      levelWatch.stop();
+      if (levelWatchStopRef.current === levelWatch.stop) levelWatchStopRef.current = null;
       setError(t('visitCapture.errorMicRequired'));
     }
   };
@@ -204,6 +303,9 @@ export function VisitCaptureFlow({
 
     setBusy(true);
     stopTimer();
+    levelWatchStopRef.current?.();
+    levelWatchStopRef.current = null;
+    setMicQuiet(false);
 
     await new Promise<void>((resolve) => {
       recorder.onstop = () => resolve();
@@ -394,6 +496,15 @@ export function VisitCaptureFlow({
                       {t('visitCapture.consentLabel')}
                     </span>
                   </label>
+                  <details className="group rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <summary className="cursor-pointer list-none text-sm font-medium text-slate-700 leading-relaxed [&::-webkit-details-marker]:hidden">
+                      <span className="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">▸</span>
+                      {t('visitCapture.practiceTitle')}
+                    </summary>
+                    <p className="mt-2 pl-5 text-sm text-slate-500 leading-relaxed">
+                      {t('visitCapture.practiceExample')}
+                    </p>
+                  </details>
                   <button
                     type="button"
                     disabled={!roomInformed || busy || !apiConfigured}
@@ -433,6 +544,12 @@ export function VisitCaptureFlow({
                       </p>
                     </div>
                   </div>
+
+                  {isRecording && micQuiet ? (
+                    <p className="text-sm text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed">
+                      {t('visitCapture.micQuiet')}
+                    </p>
+                  ) : null}
 
                   <div className="flex gap-3">
                     {!isRecording ? (
@@ -618,7 +735,9 @@ export function VisitCaptureFlow({
 
               {step === 'failed' && (
                 <div className="space-y-4">
-                  <p className="text-sm text-slate-600">{t('visitCapture.failedBody')}</p>
+                  {!error ? (
+                    <p className="text-sm text-slate-600">{t('visitCapture.failedBody')}</p>
+                  ) : null}
                   <div className="flex gap-3">
                     <button
                       type="button"
